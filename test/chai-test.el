@@ -1362,7 +1362,7 @@ position and use it even when point has moved elsewhere."
       (let ((win (chai-show-book-marks book)))
         (should-not (find-buffer-visiting book))
         (with-current-buffer (window-buffer win)
-          (should (string-match-p "\\` The Book\n\n KEY (1)\n  L4    important words\n"
+          (should (string-match-p "\\` The Book\n\n Chapter 1\n   Section A\n  L4    important words\n"
                                   (buffer-substring-no-properties (point-min) (point-max))))
           (goto-char (point-min))
           (chai-context-panel-next)
@@ -1430,6 +1430,78 @@ position and use it even when point has moved elsewhere."
       ;; No index and nothing marked in the table: say so.
       (let ((chai-marks--table (make-hash-table :test 'equal)))
         (should-error (chai--read-book-file) :type 'user-error)))))
+
+(ert-deftest chai-test-show-book-marks-by-heading-and-book-list ()
+  "Alone, a book's marks sit under its headings; below, the marked books list."
+  (chai-test--with-marks
+    (let ((other (expand-file-name "20240202T120000__Someone__Other-Book.org" library))
+          (text (lambda (buffer)
+                  (with-current-buffer buffer
+                    (buffer-substring-no-properties (point-min) (point-max))))))
+      (with-temp-file book
+        (insert chai-test--marks-book "Later [[chai:idea][a second thought]].\n"
+                "* Chapter 3\n** Part X\nIn [[chai:key][part x]].\n"
+                "* Chapter 1 again\n"))
+      (with-temp-file other
+        (insert "#+TITLE: The Other Book\n* Opening\n[[chai:key][other words]]\n"))
+      (save-window-excursion
+        (let* ((names (mapcar #'file-name-nondirectory (list other book)))
+               (win (chai--show-book-marks book names))
+               (panel (window-buffer win))
+               (list-win (get-buffer-window chai--book-list-buf-name)))
+          ;; Headings once each, in the book's order, each mark under its own.
+          (should (string-match-p
+                   (concat "\\` The Book\n\n"
+                           " Chapter 1\n   Section A\n  L4    important words\n"
+                           "  L5    my thought\n\n"
+                           " Chapter 2\n  L[0-9]+ +a second thought\n\n"
+                           " Chapter 3\n   Part X\n  L[0-9]+ +part x\n")
+                   (funcall text panel)))
+          ;; Under the mouse one mark lights up, not its neighbours too.
+          (with-current-buffer panel
+            (goto-char (point-min))
+            (search-forward "important words")
+            (should (= (next-single-property-change (point) 'mouse-face)
+                       (save-excursion (search-forward "L5") (line-beginning-position)))))
+          ;; Below the panel, the marked books, this one pointed at.
+          (should list-win)
+          (should (eq (window-parameter list-win 'window-side) 'right))
+          (with-current-buffer (window-buffer list-win)
+            (should (equal (funcall text (current-buffer))
+                           "   Other Book  Someone\n ▶ The Book  Author\n"))
+            ;; Picking the other book shows its marks in the panel.
+            (goto-char (point-min))
+            (chai-book-list-show)
+            (should (string-match-p "\\` The Other Book\n\n Opening\n  L3    other words\n"
+                                    (funcall text panel)))
+            (should (string-prefix-p " ▶ The Other Book" (funcall text (current-buffer)))))
+          ;; Closing the panel closes the list with it.
+          (with-current-buffer panel (chai-context-panel-toggle))
+          (should-not (get-buffer-window chai--book-list-buf-name))))
+      (when (get-buffer chai--book-list-buf-name)
+        (kill-buffer chai--book-list-buf-name)))))
+
+(ert-deftest chai-test-book-list-lights-one-row-and-does-not-wrap ()
+  "Under the mouse one book lights up, not the list; a long title stays on its line."
+  (let ((chai-library-directory temporary-file-directory)
+        (names '("20240101T120000__A__First-Book.org"
+                 "20240202T120000__B__Second-Book.org")))
+    (unwind-protect
+        (progn
+          (global-visual-line-mode 1)
+          (with-current-buffer (chai--render-book-list names (car names))
+            (should truncate-lines)
+            (should-not visual-line-mode)
+            (goto-char (point-min))
+            ;; The region lit under the mouse ends with the first line.
+            (should (= (next-single-property-change (point) 'mouse-face)
+                       (line-beginning-position 2)))
+            (should (string-prefix-p " ▶ First Book  A\n"
+                                     (buffer-substring-no-properties
+                                      (point-min) (point-max))))))
+      (global-visual-line-mode -1)
+      (when (get-buffer chai--book-list-buf-name)
+        (kill-buffer chai--book-list-buf-name)))))
 
 (ert-deftest chai-test-context-panel-leads-back-to-the-mark ()
   "The panel lists highlights by type and comments last; an entry goes back to its place."

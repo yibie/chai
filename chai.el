@@ -41,6 +41,12 @@
   "Customization group for Chai (拆) package."
   :group 'org)
 
+(defcustom chai-context-books-height 0.3
+  "Height of the list of marked books below the panel.
+A number below 1 is a share of the frame; an integer is a count of lines."
+  :type 'number
+  :group 'chai)
+
 (defcustom chai-context-panel-width 0.4
   "Width of the context panel.
 A number below 1 is a fraction of the frame's width; an integer is columns."
@@ -911,55 +917,103 @@ SOURCE is the book's buffer, or its file name when it is not open.
 CURRENT-TYPE, the type at point in SOURCE, has its group header stand out.
 TITLE, when given, heads the panel: the book is not beside it to say
 which one this is.  It is drawn in the text, since a side window's mode
-line is often hidden.
+line is often hidden.  The book not being beside it either to show where
+a mark sits, the marks are then laid out under the book's headings, in
+the book's order, instead of by type.
 Each entry carries its position in SOURCE, so it leads back there."
   (let ((buf (get-buffer-create chai--context-panel-buf-name))
         (drawn (list source marks current-type title)))
     (with-current-buffer buf
       (unless (derived-mode-p 'chai-context-panel-mode)
         (chai-context-panel-mode))
-      (setq chai--context-panel-source-buf source)
-      ;; Redrawing what is already there would only reset the panel's scroll.
-      (unless (equal drawn chai--context-panel-drawn)
-        (setq chai--context-panel-drawn drawn)
-        (let ((inhibit-read-only t)
-              (line (line-number-at-pos)))
-          (erase-buffer)
-          (when (and title (not (string-empty-p title)))
-            (insert (propertize (concat " " title) 'face '(:weight bold :height 1.1))
-                    "\n\n"))
-          (dolist (group (chai--context-panel-groups marks))
-            (let* ((type (car group))
-                   (comment-p (eq type 'comment))
-                   (face (if comment-p
-                             'font-lock-comment-face
-                           (or (cdr (assoc type chai-highlight-types)) 'default))))
-              (insert (propertize (format " %s (%d)\n"
-                                          (if comment-p "COMMENT" (upcase type))
-                                          (length (cdr group)))
-                                  'face (if (equal type current-type)
-                                            `(:inherit ,face :inverse-video t :weight bold)
-                                          `(:inherit ,face :weight bold))))
-              (dolist (mark (cdr group))
-                (let ((start (point))
-                      (note (plist-get mark :note)))
-                  (insert (propertize (format "  L%-4d " (or (plist-get mark :line) 0))
-                                      'face 'shadow))
-                  (insert (propertize (or (plist-get mark :preview) "")
-                                      'face `(:inherit ,face))
-                          "\n")
-                  (when (and note (not (string-empty-p note)))
-                    (insert (propertize (format "        %s\n" note)
-                                        'face '(:inherit shadow :slant italic))))
-                  (add-text-properties
-                   start (point)
-                   (list 'chai-mark-pos (plist-get mark :beg)
-                         'mouse-face 'highlight
-                         'help-echo "RET or click: go to it in the book"))))
-              (insert "\n")))
-          (goto-char (point-min))
-          (forward-line (1- line)))))
+      (let ((same-book (equal source chai--context-panel-source-buf)))
+        (setq chai--context-panel-source-buf source)
+        ;; Redrawing what is already there would only reset the panel's scroll.
+        (unless (equal drawn chai--context-panel-drawn)
+          (setq chai--context-panel-drawn drawn)
+          (let ((inhibit-read-only t)
+                (line (if same-book (line-number-at-pos) 1)))
+            (erase-buffer)
+            (when (and title (not (string-empty-p title)))
+              (insert (propertize (concat " " title) 'face '(:weight bold :height 1.1))
+                      "\n\n"))
+            (if title
+                (chai--context-panel-insert-by-heading marks)
+              (dolist (group (chai--context-panel-groups marks))
+                (let* ((type (car group))
+                       (comment-p (eq type 'comment))
+                       (face (if comment-p
+                                 'font-lock-comment-face
+                               (or (cdr (assoc type chai-highlight-types)) 'default))))
+                  (insert (propertize (format " %s (%d)\n"
+                                              (if comment-p "COMMENT" (upcase type))
+                                              (length (cdr group)))
+                                      'face (if (equal type current-type)
+                                                `(:inherit ,face :inverse-video t :weight bold)
+                                              `(:inherit ,face :weight bold))))
+                  (dolist (mark (cdr group))
+                    (chai--context-panel-insert-mark mark face))
+                  (insert "\n"))))
+            (goto-char (point-min))
+            (forward-line (1- line))))))
     buf))
+
+(defun chai--context-panel-mark-face (mark)
+  "Return the face MARK is drawn with: its highlight type's, or a comment's."
+  (if (eq (plist-get mark :kind) 'comment)
+      'font-lock-comment-face
+    (or (cdr (assoc (plist-get mark :type) chai-highlight-types)) 'default)))
+
+(defun chai--context-panel-insert-mark (mark face)
+  "Insert MARK in FACE, with its line, its note, and the way back to it."
+  (let ((start (point))
+        (note (plist-get mark :note)))
+    (insert (propertize (format "  L%-4d " (or (plist-get mark :line) 0))
+                        'face 'shadow))
+    (insert (propertize (or (plist-get mark :preview) "")
+                        'face `(:inherit ,face))
+            "\n")
+    (when (and note (not (string-empty-p note)))
+      (insert (propertize (format "        %s\n" note)
+                          'face '(:inherit shadow :slant italic))))
+    (add-text-properties
+     start (point)
+     ;; A value of its own: neighbours sharing one `eq' value light up
+     ;; together under the mouse, as one region.
+     (list 'chai-mark-pos (plist-get mark :beg)
+           'mouse-face (list 'highlight)
+           'help-echo "RET or click: go to it in the book"))))
+
+(defun chai--context-panel-insert-by-heading (marks)
+  "Insert MARKS in the book's order under the headings that hold them.
+Only the part of a heading path that changed from the mark before is
+written, indented by its level, so the panel reads like the book's
+contents with the marks filled in."
+  (let (previous started)
+    (dolist (mark (sort (copy-sequence marks)
+                        (lambda (a b) (< (or (plist-get a :beg) 0)
+                                         (or (plist-get b :beg) 0)))))
+      (let* ((path (plist-get mark :outline))
+             (differ (cl-mismatch previous path :test #'equal)))
+        (when differ
+          ;; Back under a heading after its subheadings: name it again, or
+          ;; the mark would read as the last subheading's.
+          (let ((from (if (and path (>= differ (length path)))
+                          (1- (length path))
+                        differ)))
+            (when (and (= from 0) path started)
+              (insert "\n"))
+            (cl-loop for depth from from below (length path)
+                     do (insert (propertize
+                                 (format " %s%s\n"
+                                         (make-string (* 2 depth) ?\s)
+                                         (nth depth path))
+                                 'face (if (= depth 0)
+                                           '(:weight bold :height 1.05)
+                                         'bold))))))
+        (setq previous path
+              started t)
+        (chai--context-panel-insert-mark mark (chai--context-panel-mark-face mark))))))
 
 (defun chai-context-panel-visit (&optional event)
   "Go to the highlight or comment on this line of the panel, in its book.
@@ -1035,12 +1089,15 @@ In the panel, RET or a click goes to an entry in the book, and \\`n' and
      (panel-win
       (let ((source (buffer-local-value 'chai--context-panel-source-buf
                                         (window-buffer panel-win))))
+        (chai--book-list-close)
         (delete-window panel-win)
         (when (buffer-live-p source)
           (with-current-buffer source
             (remove-hook 'post-command-hook #'chai--schedule-context-update t)))))
      (t
       (setq chai--context-panel-source-buf (current-buffer))
+      ;; Following an open book, the panel is about that book alone.
+      (chai--book-list-close)
       (let* ((source (current-buffer))
              (buf (chai--render-context-panel
                    (chai--context-panel-marks source)
@@ -1060,12 +1117,18 @@ In the panel, RET or a click goes to an entry in the book, and \\`n' and
   "Show the highlights and comments of the book in FILE without opening it.
 In the Library table the book is the one at point; elsewhere it is asked
 for.  The marks come from the table of marks; a click on one opens the
-book there."
+book there.  Below the panel the books that hold marks are listed; one
+of them shows its marks in the panel instead."
   (interactive
    (list (if-let* (((derived-mode-p 'chai-library-mode))
                    (book (chai-library-get-book-at-point)))
              (chai-book-file-path book)
            (chai--read-book-file))))
+  (chai--show-book-marks file (chai--marked-book-files)))
+
+(defun chai--show-book-marks (file books)
+  "Show the marks of the book in FILE, and BOOKS, file names, listed below.
+Return the panel's window."
   (let* ((id (or (chai-marks--book-id file)
                  (user-error "Not a book of the Chai Library: %s" file)))
          (record (chai-marks-book id file))
@@ -1083,12 +1146,111 @@ book there."
                                             (plist-get record :title)))
            (win (display-buffer-in-side-window
                  buf `((side . right) (window-width . ,chai-context-panel-width)
-                       (slot . 0)))))
+                       (slot . 0))))
+           (name (file-name-nondirectory file))
+           (list-win (display-buffer-in-side-window
+                      (chai--render-book-list
+                       (if (member name books) books (cons name books))
+                       name)
+                      `((side . right) (slot . 1)
+                        (window-height . ,chai-context-books-height)))))
       (with-selected-window win
         (setq-local mode-line-format
                     (list (propertize " Chai Context" 'face '(:weight bold))))
         (setq-local header-line-format nil))
+      (with-selected-window list-win
+        (setq-local mode-line-format
+                    (list (propertize " Marked books" 'face '(:weight bold))))
+        (setq-local header-line-format nil))
       win)))
+
+;;; Context Panel - the books that hold marks
+
+(defvar chai--book-list-buf-name "*chai-books*"
+  "Buffer name for the list of the books that hold marks.")
+
+(defvar-local chai--book-list-files nil
+  "In the list, the file names it shows, kept to switch without asking again.")
+
+(defvar chai-book-list-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "RET") #'chai-book-list-show)
+    (define-key map [mouse-1] #'chai-book-list-show)
+    (define-key map (kbd "n") #'next-line)
+    (define-key map (kbd "p") #'previous-line)
+    (define-key map (kbd "q") #'chai-context-panel-toggle)
+    map)
+  "Keymap of the list of marked books.")
+
+(define-derived-mode chai-book-list-mode special-mode "Chai Books"
+  "The books that hold marks; one of them shows its marks in the panel above.
+\\{chai-book-list-mode-map}"
+  (setq-local truncate-lines t))
+
+(defun chai--render-book-list (files current)
+  "List FILES, Library file names, with CURRENT marked; return the buffer."
+  (require 'chai-library)
+  (let ((buf (get-buffer-create chai--book-list-buf-name)))
+    (with-current-buffer buf
+      (unless (derived-mode-p 'chai-book-list-mode)
+        (chai-book-list-mode))
+      ;; One book a line: `global-visual-line-mode', turned on after the
+      ;; mode's body ran, would wrap a long title over many.
+      (when (bound-and-true-p visual-line-mode)
+        (visual-line-mode -1))
+      (setq truncate-lines t)
+      (setq chai--book-list-files files)
+      (let ((inhibit-read-only t)
+            here)
+        (erase-buffer)
+        (dolist (name files)
+          ;; The title the book gives itself, when its marks were read;
+          ;; else the file name's, whose spaces became hyphens.
+          (let* ((parsed (chai-library--parse-managed-filename name))
+                 (record (gethash (car parsed) (chai-marks--table)))
+                 (unhyphen (lambda (text)
+                             (and text (replace-regexp-in-string "-" " " text))))
+                 (author (funcall unhyphen (nth 1 parsed)))
+                 (title (let ((recorded (plist-get record :title)))
+                          ;; A recorded title taken from the file name
+                          ;; still has its hyphens.
+                          (if (and recorded (not (equal recorded (nth 2 parsed))))
+                              recorded
+                            (or (funcall unhyphen (nth 2 parsed))
+                                (file-name-base name)))))
+                 (current-p (equal name current)))
+            (when current-p (setq here (point)))
+            (insert (propertize
+                     (concat (if current-p " ▶ " "   ")
+                             title
+                             (if (and author (not (string-empty-p author)))
+                                 (propertize (concat "  " author) 'face 'shadow)
+                               "")
+                             "\n")
+                     'chai-book-file (expand-file-name name chai-library-directory)
+                     'face (and current-p 'bold)
+                     ;; See `chai--context-panel-insert-mark'.
+                     'mouse-face (list 'highlight)
+                     'help-echo "RET or click: show this book's marks"))))
+        (goto-char (or here (point-min)))
+        (when-let* ((win (get-buffer-window buf t)))
+          (set-window-point win (point)))))
+    buf))
+
+(defun chai-book-list-show (&optional event)
+  "Show in the panel the marks of the book on this line.
+EVENT is the click, when there was one."
+  (interactive (list last-nonmenu-event))
+  (when (mouse-event-p event)
+    (posn-set-point (event-end event)))
+  (let ((file (or (get-text-property (line-beginning-position) 'chai-book-file)
+                  (user-error "No book on this line"))))
+    (chai--show-book-marks file chai--book-list-files)))
+
+(defun chai--book-list-close ()
+  "Close the list of marked books, when it is shown."
+  (when-let* ((win (get-buffer-window chai--book-list-buf-name t)))
+    (delete-window win)))
 
 (declare-function chai-index-marked-files "chai-index")
 

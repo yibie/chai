@@ -116,6 +116,7 @@ Chai 默认使用以下目录结构（均在 =~/.emacs.d/chai/= 下）：
 | =chai-stored-notes-keep-after-insertion= | 插入后保留已收集的笔记 | =nil= |
 | =chai-index-file= | 检索索引数据库 | =~/.emacs.d/chai/index.db= |
 | =chai-context-panel-width= | 上下文面板的宽度（占窗口框架的比例，或列数） | =0.4= |
+| =chai-context-books-height= | 面板下方书单的高度（占窗口框架的比例，或行数） | =0.3= |
 | =chai-marks-file= | 每本书的高亮和批注在哪里 | =~/.emacs.d/chai/marks.eld= |
 | =chai-index-preview-chars= | 索引中为展示保存的段落字数 | =240= |
 | =chai-index-chunk-max-chars= | 单个段落的字数上限 | =800= |
@@ -315,7 +316,7 @@ buffer 中。face 同时适配浅色/深色主题，你也可以自定义或新�
 
 高亮和批注始终留在书里，不导出。面板读的是一张小表，记录每本书的每条高亮和批注在哪里：种类、类型、批注、行号、所在章节和一小段预览。这张表随你的操作即时更新：打开书、每次高亮或批注、保存书时都会记录；书在 Emacs 之外被改过，下次用到时会重新读这一本。表在两次启动之间保存在 =chai-marks-file= 里，和检索索引一样，删掉只需重新读取。
 
-不打开书也能看它的高亮：在书库表格里对着这本书按 =h=，或者运行 =M-x chai-show-book-marks= 选一本书（只列出有高亮或批注的书）。会打开同一个面板；点其中一条，才会打开书并跳到那里。
+不打开书也能看它的高亮：在书库表格里对着这本书按 =h=，或者运行 =M-x chai-show-book-marks= 选一本书（只列出有高亮或批注的书）。会打开同一个面板，高亮按书的章节标题排列；点其中一条，才会打开书并跳到那里。面板下方列出所有有高亮的书，=RET= 或点击一本，面板就换成这本书的高亮。
 
 其他包不用打开书就能查到一本书的高亮：=(chai-marks-book ID)= 返回 =:title=、=:file= 和 =:marks=。
 
@@ -699,7 +700,7 @@ Yibie <yibie@outlook.com>
   导入的一批书共用一个 ID，=chai:= 链接打开哪本全凭顺序。没有 ID 前缀的文件如果带着别的书的
   =:ID:=，收编时会换一个新的。
 - *长标题放得下。* 生成的文件名超过 250 字节时截短标题；以前这样的文件每次扫描都改名失败。
-- =M-x chai-show-book-marks= 只列出有高亮或批注的书。
+- =M-x chai-show-book-marks= 只列出有高亮或批注的书；高亮按章节标题排列，面板下方的书单可以点选切换。
 - *高亮和批注留在书里。* =chai-marks.el= 记录每本书的高亮和批注在哪里，上下文面板可以
   跳回原处：=RET= 或鼠标点击跳到条目，=n= / =p= 在条目之间移动。
 - *不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
