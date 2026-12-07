@@ -9,6 +9,9 @@
 (require 'chai-superchat)
 (require 'chai-vector)
 
+;; No test may write the user's table of marks.
+(setq chai-marks-file (make-temp-file "chai-test-marks-" nil ".eld"))
+
 (defmacro chai-test--with-temp-org (contents &rest body)
   "Evaluate BODY in a temporary Org buffer with CONTENTS."
   (declare (indent 1))
@@ -1295,6 +1298,176 @@ position and use it even when point has moved elsewhere."
         (with-current-buffer buf
           (should-not (string-search "user edit" (buffer-string)))
           (should (buffer-modified-p)))))))
+
+;;; The table of marks
+
+(defconst chai-test--marks-book
+  "#+TITLE: The Book\n* Chapter 1\n** Section A\nSome [[chai:key][important words]] here.\n#+BEGIN_CHAI_COMMENT\nmy thought\n#+END_CHAI_COMMENT\n* Chapter 2\nPlain text to mark later.\n"
+  "A Library book with one highlight and one comment.")
+
+(defmacro chai-test--with-marks (&rest body)
+  "Run BODY with an empty table of marks kept in a temporary file.
+`library' is a temporary Library directory and `book' a book in it."
+  (declare (indent 0))
+  `(let* ((library (make-temp-file "chai-marks-library" t))
+          (book (expand-file-name "20240101T120000__Author__Book Title.org" library))
+          (chai-library-directory library)
+          (chai-marks-file (expand-file-name "marks.eld" library))
+          (chai-marks-save-delay 3600)
+          (chai-marks--table nil)
+          (chai-marks--ticks (make-hash-table :test 'equal)))
+     (with-temp-file book (insert chai-test--marks-book))
+     (unwind-protect
+         (progn ,@body)
+       (when chai-marks--save-timer
+         (cancel-timer chai-marks--save-timer)
+         (setq chai-marks--save-timer nil))
+       (when (get-buffer chai--context-panel-buf-name)
+         (kill-buffer chai--context-panel-buf-name))
+       (chai-test--kill-file-buffers-under library)
+       (delete-directory library t))))
+
+(defun chai-test--marks-summary (marks)
+  "Return MARKS as (KIND TYPE LINE OUTLINE PREVIEW) rows."
+  (mapcar (lambda (mark)
+            (list (plist-get mark :kind) (plist-get mark :type)
+                  (plist-get mark :line) (plist-get mark :outline)
+                  (plist-get mark :preview)))
+          marks))
+
+(ert-deftest chai-test-marks-recorded-when-a-book-is-opened ()
+  "Opening a Library book records where its marks are; other files are not books."
+  (chai-test--with-marks
+    (let ((notes (expand-file-name "notes.org" library)))
+      (with-temp-file notes (insert "* Mine\nA [[chai:key][mark]] in my notes.\n"))
+      (find-file-noselect book)
+      (find-file-noselect notes)
+      (let ((record (gethash "20240101T120000" (chai-marks--table))))
+        (should (equal (plist-get record :title) "The Book"))
+        (should (plist-get record :saved))
+        (should (equal (chai-test--marks-summary (plist-get record :marks))
+                       '((highlight "key" 4 ("Chapter 1" "Section A") "important words")
+                         (comment nil 5 ("Chapter 1" "Section A") "my thought")))))
+      (should (equal (chai-marks-ids) '("20240101T120000"))))))
+
+(ert-deftest chai-test-marks-follow-a-highlight-and-survive-a-restart ()
+  "A highlight is in the table at once, and the table reads back from its file."
+  (chai-test--with-marks
+    (with-current-buffer (find-file-noselect book)
+      (goto-char (point-min))
+      (search-forward "Plain text")
+      (chai-highlight-region (match-beginning 0) (match-end 0) "idea")
+      (let ((marks (plist-get (gethash "20240101T120000" (chai-marks--table)) :marks)))
+        (should (= 3 (length marks)))
+        (should (equal (chai-test--marks-summary (last marks))
+                       '((highlight "idea" 9 ("Chapter 2") "Plain text")))))
+      (should-not (plist-get (gethash "20240101T120000" (chai-marks--table)) :saved))
+      (save-buffer)
+      (should (plist-get (gethash "20240101T120000" (chai-marks--table)) :saved)))
+    (chai-marks-save)
+    (let ((before (gethash "20240101T120000" (chai-marks--table))))
+      (setq chai-marks--table nil)
+      (should (equal (gethash "20240101T120000" (chai-marks--table)) before)))))
+
+(ert-deftest chai-test-marks-read-a-book-again-when-its-file-changed ()
+  "A book changed outside Emacs, or never opened, is read when asked for."
+  (chai-test--with-marks
+    ;; Never opened: found in the Library by its ID.
+    (should (= 2 (length (plist-get (chai-marks-book "20240101T120000") :marks))))
+    (with-temp-file book
+      (insert "* Only\nA [[chai:idea][new mark]].\n"))
+    (set-file-times book (time-add (current-time) 60))
+    (should (equal (chai-test--marks-summary
+                    (plist-get (chai-marks-book "20240101T120000") :marks))
+                   '((highlight "idea" 2 ("Only") "new mark"))))
+    (delete-file book)
+    (should-not (chai-marks-book "20240101T120000"))
+    (should-not (chai-marks-ids))))
+
+(ert-deftest chai-test-marks-cover-the-whole-book-when-narrowed ()
+  "A highlight made in a narrowed book records every mark, numbered from the top."
+  (chai-test--with-marks
+    (with-current-buffer (find-file-noselect book)
+      (goto-char (point-min))
+      (search-forward "* Chapter 2")
+      (org-narrow-to-subtree)
+      (search-forward "Plain text")
+      (chai-highlight-region (match-beginning 0) (match-end 0) "idea")
+      (should (buffer-narrowed-p))
+      (let ((marks (plist-get (gethash "20240101T120000" (chai-marks--table)) :marks)))
+        (should (= 3 (length marks)))
+        (should (= 9 (plist-get (car (last marks)) :line)))))))
+
+(ert-deftest chai-test-marks-only-books-of-the-library-are-books ()
+  "A file outside the Library keeping a book's ID in its name is not that book."
+  (chai-test--with-marks
+    (let* ((exports (make-temp-file "chai-marks-exports" t))
+           (preview (expand-file-name "20240101T120000__Author__Book Title_chai.org" exports)))
+      (unwind-protect
+          (progn
+            (with-temp-file preview (insert "* Copy\nA [[chai:key][copied]] mark.\n"))
+            (find-file-noselect book)
+            (find-file-noselect preview)
+            (should (equal (plist-get (gethash "20240101T120000" (chai-marks--table)) :file)
+                           (expand-file-name book))))
+        (chai-test--kill-file-buffers-under exports)
+        (delete-directory exports t)))))
+
+(ert-deftest chai-test-marks-saving-after-a-highlight-does-not-parse-again ()
+  "Saving right after a highlight takes the file's time without a second parse."
+  (chai-test--with-marks
+    (with-current-buffer (find-file-noselect book)
+      (goto-char (point-min))
+      (search-forward "Plain text")
+      (chai-highlight-region (match-beginning 0) (match-end 0) "idea")
+      (let ((parses 0)
+            (collect (symbol-function 'chai--collect-entries)))
+        (cl-letf (((symbol-function 'chai--collect-entries)
+                   (lambda () (cl-incf parses) (funcall collect))))
+          (save-buffer)
+          (should (= 0 parses))
+          (should (plist-get (gethash "20240101T120000" (chai-marks--table)) :saved))
+          (goto-char (point-max))
+          (insert "More.\n")
+          (save-buffer)
+          (should (= 1 parses)))))))
+
+(ert-deftest chai-test-marks-follow-a-renamed-book ()
+  "Renaming a book, as a status change does, keeps its marks found by ID."
+  (chai-test--with-marks
+    (chai-marks-book "20240101T120000")
+    (let ((renamed (expand-file-name "20240101T120000__Author__Book Title--done.org" library)))
+      (rename-file book renamed)
+      (should (equal (plist-get (chai-marks-book "20240101T120000") :file)
+                     (expand-file-name renamed)))
+      ;; Renamed again while open, the way the Library renames a visited book.
+      (let ((again (expand-file-name "20240101T120000__Author__Book Title--done-5.org" library)))
+        (with-current-buffer (find-file-noselect renamed)
+          (rename-file renamed again)
+          (set-visited-file-name again t t))
+        (let ((record (chai-marks-book "20240101T120000")))
+          (should (equal (plist-get record :file) (expand-file-name again)))
+          (should (= 2 (length (plist-get record :marks)))))))))
+
+(ert-deftest chai-test-context-panel-leads-back-to-the-mark ()
+  "The panel lists highlights by type and comments last; an entry goes back to its place."
+  (chai-test--with-marks
+    (let* ((source (find-file-noselect book))
+           (marks (plist-get (chai-marks-book "20240101T120000") :marks))
+           (panel (chai--render-context-panel marks nil source)))
+      (with-current-buffer panel
+        (let ((text (buffer-substring-no-properties (point-min) (point-max))))
+          (should (string-match-p "\\` KEY (1)\n  L4    important words\n\n COMMENT (1)\n  L5    my thought\n" text)))
+        (goto-char (point-min))
+        (chai-context-panel-next)
+        (should (looking-at-p "  L4"))
+        (chai-context-panel-next)
+        (should (looking-at-p "  L5"))
+        (chai-context-panel-previous)
+        (should (looking-at-p "  L4"))
+        (chai-context-panel-visit))
+      (should (eq (window-buffer (selected-window)) source))
+      (should (= (window-point (selected-window)) (plist-get (car marks) :beg))))))
 
 (provide 'chai-test)
 ;;; chai-test.el ends here

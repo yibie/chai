@@ -116,7 +116,8 @@ Chai uses the following default directory structure (under =~/.emacs.d/chai/=):
 ├── inbox/            ;; Import inbox
 ├── archive/          ;; Archived source files after import
 ├── exports/          ;; Editable export preview files
-└── index.db          ;; Disposable search and optional semantic index
+├── index.db          ;; Disposable search and optional semantic index
+└── marks.eld         ;; Disposable table of where each book's marks are
 #+end_example
 
 Customize via these variables:
@@ -130,6 +131,7 @@ Customize via these variables:
 | =chai-export-heading-file= | Optional file for the editable heading buffer | =nil= |
 | =chai-stored-notes-keep-after-insertion= | Keep stored notes after inserting them | =nil= |
 | =chai-index-file= | Search index database | =~/.emacs.d/chai/index.db= |
+| =chai-marks-file= | Where each book's highlights and comments are | =~/.emacs.d/chai/marks.eld= |
 | =chai-index-preview-chars= | Passage text stored for display | =240= |
 | =chai-index-chunk-max-chars= | Upper bound on a passage | =800= |
 | =chai-index-progress-in-echo-area= | Report rebuild progress in the echo area | =t= |
@@ -339,9 +341,22 @@ replace its entry in `chai-highlight-types` when you prefer another palette.
 
 ** Context Panel
 
-Press =C-c p= (when bound) to toggle a side window showing all highlights
-grouped by type. The current highlight's group is highlighted for easy
-navigation.
+Run =M-x chai-context-panel-toggle= (or press =C-c p= when bound) to show
+the book's highlights grouped by type, and its comments after them, in a side
+window. The group of the highlight at point stands out. In the panel, =RET= or
+a click goes to the entry in the book, =n= and =p= move between entries, and
+=q= closes it.
+
+The marks stay in the book; nothing is exported. What the panel draws comes
+from a small table of where each book's marks are: kind, type, note, line,
+the outline they sit under, and a short preview. The table follows your
+work as it happens. Opening a book, every highlight and comment command, and
+saving a book record it; a book changed outside Emacs is read again when it
+is next asked for. It is kept in =chai-marks-file= between sessions and, like
+the search index, costs only a re-read if deleted.
+
+Another package can ask for a book's marks without opening the book:
+=(chai-marks-book ID)= returns its =:title=, =:file= and =:marks=.
 
 ** Free-Standing Comments
 
