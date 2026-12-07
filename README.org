@@ -47,8 +47,8 @@ The workflow now has five connected parts:
   document's marks like =org-store-link= does for a link; =M-x
   chai-insert-stored-notes= puts them under any heading in your own notes,
   wrapped in a heading named after the book with a link back to it.
-- *Notes keep their place in the book.* Org copy, heading buffers, preview, and
-  direct save now reproduce the relevant source heading path. A note under
+- *Notes keep their place in the book.* Org copy, heading buffers and stored
+  notes now reproduce the relevant source heading path. A note under
   “Chapter 5 → Consensus → Raft” remains under that structure instead of becoming
   an unrelated top-level item. Headings without notes are omitted.
 - *Search the Library without blocking Emacs.* A side-car SQLite index rebuilds
@@ -66,7 +66,7 @@ The workflow now has five connected parts:
 
 Try the smallest useful path: run =M-x chai-index-rebuild=, then
 =M-x chai-search=. To verify structured export, place a Chai mark below nested
-Org headings and run =M-x chai-export-preview=.
+Org headings and run =M-x chai-export-heading=.
 
 ** Demo
 
@@ -115,7 +115,6 @@ Chai uses the following default directory structure (under =~/.emacs.d/chai/=):
 ├── library/          ;; Library files (managed .org files)
 ├── inbox/            ;; Import inbox
 ├── archive/          ;; Archived source files after import
-├── exports/          ;; Editable export preview files
 ├── index.db          ;; Disposable search and optional semantic index
 └── marks.eld         ;; Disposable table of where each book's marks are
 #+end_example
@@ -127,8 +126,6 @@ Customize via these variables:
 | =chai-library-directory= | Library directory | =~/.emacs.d/chai/library/= |
 | =chai-library-import-inbox= | Import inbox | =~/.emacs.d/chai/inbox/= |
 | =chai-library-import-archive= | Archive directory | =~/.emacs.d/chai/archive/= |
-| =chai-export-preview-directory= | Export preview directory | =~/.emacs.d/chai/exports/= |
-| =chai-export-heading-file= | Optional file for the editable heading buffer | =nil= |
 | =chai-stored-notes-keep-after-insertion= | Keep stored notes after inserting them | =nil= |
 | =chai-index-file= | Search index database | =~/.emacs.d/chai/index.db= |
 | =chai-marks-file= | Where each book's highlights and comments are | =~/.emacs.d/chai/marks.eld= |
@@ -279,8 +276,6 @@ highlight model.
 | =M-x chai-export-highlights-copy= | Copy highlights and comments as plain text |
 | =M-x chai-export-highlights-copy-org= | Copy highlights and comments as Org markup |
 | =M-x chai-export-heading= | Open an editable temporary heading buffer |
-| =M-x chai-export-preview= | Open editable Org preview buffer |
-| =M-x chai-export-preview-save= | Save Org export directly to the preview file |
 | =M-x chai-store-notes= | Store the document's marks to insert elsewhere |
 | =M-x chai-insert-stored-notes= | Insert stored marks under the heading at point |
 | =M-x chai-context-panel-toggle= | Toggle highlight overview panel |
@@ -651,8 +646,9 @@ Stored notes live only in the current Emacs session.
 * Export Format
 
 Chai distinguishes between *storage syntax* (what you type while reading) and
-*export syntax* (what is copied to the kill ring or shown in the preview
-buffer).
+*export syntax* (what is copied to the kill ring or shown in the heading
+buffer). No export is written to a file: the marks stay in the book, and the
+context panel shows them beside it.
 
 =M-x chai-export-highlights-copy-org= copies highlights and comments as
 source-ordered plain Org entries. A highlight heading starts with a visible
@@ -665,19 +661,8 @@ is kept as plain body text below the heading; single-line source text stays in
 the heading itself.
 
 =M-x chai-export-heading= opens the same entries in an editable
-=*Chai Heading Export*= buffer. By default it remains an unsaved temporary
-buffer, so you can reorganize it and copy it into another note. Set
-=chai-export-heading-file= to a fixed =.org= path when you want =C-x C-s= to
-save the organized result there without choosing a file each time. The command
-only associates the buffer with that path; it does not write the file until you save.
-
-=M-x chai-export-preview= opens the same export in an editable =*Chai Export
-Preview*= buffer. The buffer is associated with
-=~/.emacs.d/chai/exports/<source-base>_chai.org= (customize via
-=chai-export-preview-directory=) so you can edit it and press =C-x C-s= to save
-normally. No file is written until you save.
-
-=M-x chai-export-preview-save= writes the same export directly to that file.
+=*Chai Heading Export*= buffer. It is a temporary buffer with no file, so you
+can reorganize it and copy what you need into another note.
 
 #+begin_example
 * [IMPORTANT] highlighted text
@@ -735,8 +720,6 @@ The =L25= link jumps to the source line in the original file.
 | =M-x chai-insert-comment= | Insert a =#+BEGIN_CHAI_COMMENT= block |
 | =M-x chai-export-highlights-copy= | Copy marks as plain text |
 | =M-x chai-export-highlights-copy-org= | Copy marks as Org markup |
-| =M-x chai-export-preview= | Open editable Org preview buffer |
-| =M-x chai-export-preview-save= | Save Org export directly to preview file |
 | =M-x chai-store-notes= | Store marks to insert elsewhere |
 | =M-x chai-insert-stored-notes= | Insert stored marks at point |
 | =M-x chai-context-panel-toggle= | Toggle highlight overview panel |
@@ -773,7 +756,7 @@ The =L25= link jumps to the source line in the original file.
    =M-x chai-highlight-annotate=.
 4. *Export* — =M-x chai-store-notes= when you finish reading, then
    =M-x chai-insert-stored-notes= in your own note; or
-   =M-x chai-export-preview= to edit and save the export directly.
+   =M-x chai-export-heading= to reorganize the export before copying it.
 
 * Integration with Other Tools
 
@@ -807,6 +790,12 @@ Yibie <yibie@outlook.com>
 
 ** Unreleased
 
+- *Marks stay in the book.* =chai-marks.el= keeps where each book's highlights
+  and comments are, and the context panel leads back to them: =RET= or a click
+  goes to the entry, =n= / =p= move between entries.
+- *No export to files.* =chai-export-preview=, =chai-export-preview-save=,
+  =chai-export-preview-directory= and =chai-export-heading-file= are removed.
+  Copying to the kill ring, the temporary heading buffer and stored notes remain.
 - All user-facing messages and prompts are now in English, including the
   =chai-ask= answer buffer, citation labels, and the default model instructions
   (answers still follow the language of the question).

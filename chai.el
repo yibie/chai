@@ -40,20 +40,6 @@
   "Customization group for Chai (拆) package."
   :group 'org)
 
-(defcustom chai-export-preview-directory
-  (expand-file-name "chai/exports/" user-emacs-directory)
-  "Directory where `chai-export-preview' suggests saving preview files.
-Each preview file is named `<source-file-base>_chai.org'."
-  :type 'directory
-  :group 'chai)
-
-(defcustom chai-export-heading-file nil
-  "Optional file associated with the temporary `chai-export-heading' buffer.
-When nil, the buffer remains unsaved and can be copied into another note.
-When set, normal Emacs saving writes the edited heading export to this file."
-  :type '(choice (const :tag "Keep as temporary buffer" nil) file)
-  :group 'chai)
-
 (defcustom chai-stored-notes-keep-after-insertion nil
   "Non-nil means `chai-insert-stored-notes' keeps the inserted notes.
 When nil, stored notes are removed once inserted, like
@@ -1194,16 +1180,6 @@ non-nil, demotes every rendered heading by that many levels."
         (concat (string-join (nreverse entries) "\n\n") "\n")
       "")))
 
-(defun chai--export-preview-file-name (source-file)
-  "Return the preview file path for SOURCE-FILE.
-The name is `<source-file-base>_chai.org' under
-`chai-export-preview-directory'."
-  (unless source-file
-    (user-error "Source buffer has no file name"))
-  (expand-file-name
-   (concat (file-name-base source-file) "_chai.org")
-   chai-export-preview-directory))
-
 (defun chai--export-items-as-text (items &optional file-path)
   "Render ITEMS into plain text.
 ITEMS is a list of plists representing highlights and comments.  FILE-PATH is
@@ -1266,9 +1242,8 @@ Scope selection precedence:
 ;;;###autoload
 (defun chai-export-heading (&optional scope)
   "Open the current Chai export in an editable Org heading buffer.
-SCOPE selection mirrors `chai-export-highlights-copy-org'.  When
-`chai-export-heading-file' is set, associate the buffer with that file so
-normal Emacs saving writes the edited export there."
+SCOPE selection mirrors `chai-export-highlights-copy-org'.  The buffer is
+never a file: copy what you need into your own notes."
   (interactive
    (list (cond
           ((use-region-p) 'region)
@@ -1283,72 +1258,12 @@ normal Emacs saving writes the edited export there."
         (when (and (buffer-modified-p)
                    (not (y-or-n-p "Heading export has unsaved edits; replace it? ")))
           (user-error "Heading export update cancelled"))
-        (when buffer-file-name
-          (set-visited-file-name nil t))
         (erase-buffer)
         (insert out)
         (org-mode)
         (org-set-regexps-and-options)
-        (when (and chai-export-heading-file
-                   (not (string-empty-p chai-export-heading-file)))
-          (set-visited-file-name (expand-file-name chai-export-heading-file)
-                                 t nil))
-        (rename-buffer "*Chai Heading Export*" t)
         (set-buffer-modified-p t)))
     (pop-to-buffer buf)))
-
-;;;###autoload
-(defun chai-export-preview (&optional scope)
-  "Open an editable Org preview buffer of the current Chai export.
-SCOPE selection mirrors `chai-export-highlights-copy-org':
-- Active region exports the region.
-- With prefix arg, exports the current subtree.
-- Otherwise exports the whole buffer."
-  (interactive
-   (list (cond
-          ((use-region-p) 'region)
-          (current-prefix-arg 'subtree)
-          (t 'buffer))))
-  (let* ((source-file (buffer-file-name))
-         (items (chai--collect-items-in-scope scope))
-         (out (chai--export-items-as-org items source-file))
-         (preview-file (chai--export-preview-file-name source-file))
-         (buf (get-buffer-create "*Chai Export Preview*")))
-    (unless (file-directory-p chai-export-preview-directory)
-      (make-directory chai-export-preview-directory t))
-    (with-current-buffer buf
-      (let ((inhibit-read-only t))
-        (when (and (buffer-modified-p)
-                   (not (y-or-n-p "Preview buffer has unsaved edits; replace it? ")))
-          (user-error "Preview update cancelled"))
-        (erase-buffer)
-        (insert out)
-        (org-mode)
-        (org-set-regexps-and-options)
-        (set-visited-file-name preview-file t nil)
-        (rename-buffer "*Chai Export Preview*" t)
-        (set-buffer-modified-p t)))
-    (pop-to-buffer buf)))
-
-;;;###autoload
-(defun chai-export-preview-save (&optional scope)
-  "Write the current Chai Org export directly to its preview file.
-Uses the same scope and file naming as `chai-export-preview'."
-  (interactive
-   (list (cond
-          ((use-region-p) 'region)
-          (current-prefix-arg 'subtree)
-          (t 'buffer))))
-  (let* ((source-file (buffer-file-name))
-         (items (chai--collect-items-in-scope scope))
-         (out (chai--export-items-as-org items source-file))
-         (preview-file (chai--export-preview-file-name source-file)))
-    (unless (file-directory-p chai-export-preview-directory)
-      (make-directory chai-export-preview-directory t))
-    (with-temp-file preview-file
-      (insert out))
-    (message "Saved Chai export: %s" preview-file)
-    preview-file))
 
 ;;; Store and insert notes
 

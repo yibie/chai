@@ -40,7 +40,7 @@ Chai 是一个本地优先的 Emacs 阅读工作流：把一个 Org 书库变成
 - *读完一本，笔记放到哪都行。* =M-x chai-store-notes= 像 =org-store-link= 收集链接
   那样收集整篇标记；=M-x chai-insert-stored-notes= 把它们插到你自己笔记的任意标题下，
   外面套一个以书名命名、带回链的标题。
-- *笔记不会丢掉它在书里的位置。* Org 复制、heading buffer、preview 和直接保存都会
+- *笔记不会丢掉它在书里的位置。* Org 复制、heading buffer 和 stored notes 都会
   还原相关的原文标题路径。位于“第五章 → 共识协议 → Raft”下的笔记仍在这套结构里，
   而不是变成无上下文的一级条目；没有笔记的标题不会导出。
 - *全库检索不会卡住 Emacs。* 旁路 SQLite 索引在独立进程中增量重建；中文无需外部
@@ -53,7 +53,7 @@ Chai 是一个本地优先的 Emacs 阅读工作流：把一个 Org 书库变成
   删除后只需重建。
 
 最短验证路径：先运行 =M-x chai-index-rebuild=，再运行 =M-x chai-search=。要验证
-结构化导出，在多层 Org 标题下放一个 Chai 标记，然后运行 =M-x chai-export-preview=。
+结构化导出，在多层 Org 标题下放一个 Chai 标记，然后运行 =M-x chai-export-heading=。
 
 ** 演示
 
@@ -102,7 +102,6 @@ Chai 默认使用以下目录结构（均在 =~/.emacs.d/chai/= 下）：
 ├── library/          ;; 知识库文件（已接管的 .org 文件）
 ├── inbox/            ;; 待导入文件
 ├── archive/          ;; 导入后原文件归档
-├── exports/          ;; 可编辑的导出预览文件
 ├── index.db          ;; 可丢弃的检索与可选语义索引
 └── marks.eld         ;; 可丢弃的高亮位置表
 #+end_example
@@ -114,8 +113,6 @@ Chai 默认使用以下目录结构（均在 =~/.emacs.d/chai/= 下）：
 | =chai-library-directory= | 知识库目录 | =~/.emacs.d/chai/library/= |
 | =chai-library-import-inbox= | 导入收件箱 | =~/.emacs.d/chai/inbox/= |
 | =chai-library-import-archive= | 归档目录 | =~/.emacs.d/chai/archive/= |
-| =chai-export-preview-directory= | 导出预览目录 | =~/.emacs.d/chai/exports/= |
-| =chai-export-heading-file= | 可编辑 heading buffer 的固定保存文件 | =nil= |
 | =chai-stored-notes-keep-after-insertion= | 插入后保留已收集的笔记 | =nil= |
 | =chai-index-file= | 检索索引数据库 | =~/.emacs.d/chai/index.db= |
 | =chai-marks-file= | 每本书的高亮和批注在哪里 | =~/.emacs.d/chai/marks.eld= |
@@ -257,8 +254,6 @@ special block，正文沿用 Org 的 `org-quote` 样式，block header 保留 `:
 | =M-x chai-export-highlights-copy= | 以纯文本复制高亮与评论 |
 | =M-x chai-export-highlights-copy-org= | 以 Org 格式复制高亮与评论 |
 | =M-x chai-export-heading= | 打开可编辑的临时 heading buffer |
-| =M-x chai-export-preview= | 打开可编辑的 Org 预览 buffer |
-| =M-x chai-export-preview-save= | 直接保存 Org 导出到预览文件 |
 | =M-x chai-store-notes= | 收集本文标记，稍后插入别处 |
 | =M-x chai-insert-stored-notes= | 在光标所在标题下插入已收集的标记 |
 | =M-x chai-context-panel-toggle= | 切换高亮概览面板 |
@@ -569,13 +564,8 @@ Chai 区分*输入/存储语法*（阅读时直接写的标记）和*导出语�
 annotation 会作为 drawer 下方的普通文本输出。跨行原文保留在 heading 下方的普通正文中，连续文本直接放在 heading 标题中。
 
 =M-x chai-export-heading= 会把同样的条目放入可编辑的
-=*Chai Heading Export*= buffer。默认它保持为无文件的临时 buffer，整理后可以直接复制到
-其他笔记中。如果希望保存为固定文件，可设置 =chai-export-heading-file=；之后直接使用
-=C-x C-s= 保存，不需要每次重新选择路径。命令只关联文件路径，不会在打开 buffer 时提前写文件。
-
-=M-x chai-export-preview= 则把同样的导出结果放进可编辑的 =*Chai Export Preview*= buffer。该 buffer 会关联到 =~/.emacs.d/chai/exports/<源文件名>_chai.org=（可通过 =chai-export-preview-directory= 自定义），你可以直接编辑并按 =C-x C-s= 正常保存。预览命令本身不会写入文件。
-
-=M-x chai-export-preview-save= 会直接把同样的导出内容写入该预览文件。
+=*Chai Heading Export*= buffer。它是没有关联文件的临时 buffer，整理后把需要的部分复制到
+其他笔记中。Chai 不把导出写成文件：高亮和批注留在书里，由上下文面板在旁边显示。
 
 #+begin_example
 * [IMPORTANT] 原文高亮文本
@@ -633,8 +623,6 @@ annotation 文本
 | =M-x chai-insert-comment= | 插入 =#+BEGIN_CHAI_COMMENT= 块 |
 | =M-x chai-export-highlights-copy= | 以纯文本复制标记 |
 | =M-x chai-export-highlights-copy-org= | 以 Org 格式复制标记 |
-| =M-x chai-export-preview= | 打开可编辑的 Org 预览 buffer |
-| =M-x chai-export-preview-save= | 直接保存 Org 导出到预览文件 |
 | =M-x chai-store-notes= | 收集本文标记，稍后插入别处 |
 | =M-x chai-insert-stored-notes= | 在光标所在标题下插入已收集的标记 |
 | =M-x chai-context-panel-toggle= | 切换高亮概览面板 |
@@ -669,7 +657,7 @@ annotation 文本
 3. *高亮* —— 选中文字，运行 =M-x chai-highlight-region= 或
    =M-x chai-highlight-annotate=。
 4. *导出* —— 读完后运行 =M-x chai-store-notes=，到自己的笔记里运行
-   =M-x chai-insert-stored-notes=；或 =M-x chai-export-preview= 直接编辑并保存导出。
+   =M-x chai-insert-stored-notes=；或 =M-x chai-export-heading= 先整理再复制。
 
 * 与其他工具集成
 
@@ -703,6 +691,11 @@ Yibie <yibie@outlook.com>
 
 ** Unreleased
 
+- *高亮和批注留在书里。* =chai-marks.el= 记录每本书的高亮和批注在哪里，上下文面板可以
+  跳回原处：=RET= 或鼠标点击跳到条目，=n= / =p= 在条目之间移动。
+- *不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
+  =chai-export-preview-directory= 和 =chai-export-heading-file=。复制到剪贴板、临时
+  heading buffer 和 stored notes 保留。
 - 所有面向用户的提示改为英文，包括 =chai-ask= 回答界面、引用标签和默认的模型指令
   （回答语言仍跟随提问语言）。
 

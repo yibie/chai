@@ -1106,12 +1106,7 @@ position and use it even when point has moved elsewhere."
     (should-error (chai-mouse-change-type) :type 'user-error)
     (should-error (chai-mouse-edit-annotation) :type 'user-error)))
 
-;;; Export preview
-
-(defun chai-test--kill-preview-buffer ()
-  "Kill the preview buffer if it exists."
-  (when (get-buffer "*Chai Export Preview*")
-    (kill-buffer "*Chai Export Preview*")))
+;;; Heading export
 
 (defun chai-test--kill-heading-export-buffer ()
   "Kill the temporary Heading export buffer if it exists."
@@ -1125,22 +1120,6 @@ position and use it even when point has moved elsewhere."
 (defun chai-test--y-or-n-p-t (&rest _)
   "Mock `y-or-n-p' returning t."
   t)
-
-(ert-deftest chai-test-export-preview-file-name ()
-  "Preview file name is derived from source base with _chai.org suffix."
-  (let ((chai-export-preview-directory "/tmp/preview"))
-    (should (string= (chai--export-preview-file-name "/path/book.org")
-                     "/tmp/preview/book_chai.org"))))
-
-(ert-deftest chai-test-export-preview-file-name-managed ()
-  "Managed file names are only suffixed, not parsed."
-  (let ((chai-export-preview-directory "/tmp/preview"))
-    (should (string= (chai--export-preview-file-name "/path/20250101T120000--foo__bar.org")
-                     "/tmp/preview/20250101T120000--foo__bar_chai.org"))))
-
-(ert-deftest chai-test-export-preview-file-name-nil ()
-  "Nil source file signals user-error."
-  (should-error (chai--export-preview-file-name nil) :type 'user-error))
 
 (ert-deftest chai-test-export-heading-buffer ()
   "Heading export uses the canonical plain Org entry renderer."
@@ -1160,144 +1139,6 @@ position and use it even when point has moved elsewhere."
             (should-not buffer-file-name)
             (should (buffer-modified-p)))))
     (chai-test--kill-heading-export-buffer)))
-
-(ert-deftest chai-test-export-heading-buffer-uses-configured-file ()
-  "Heading export associates with its configured file for normal saving."
-  (chai-test--kill-heading-export-buffer)
-  (let* ((directory (make-temp-file "chai-heading" t))
-         (file (expand-file-name "reading-note.org" directory)))
-    (unwind-protect
-        (let ((chai-export-heading-file file))
-          (chai-test--with-temp-org "[[chai:key][hi]]"
-            (setq-local buffer-file-name "/tmp/source.org")
-            (chai-test--with-export-env
-              (chai-export-heading)
-              (with-current-buffer "*Chai Heading Export*"
-                (should (string= buffer-file-name file))
-                (should-not (file-exists-p file))
-                (basic-save-buffer)
-                (should (file-exists-p file))
-                (should-not (buffer-modified-p)))
-              (with-temp-buffer
-                (insert-file-contents file)
-                (should (string-search "* [KEY] hi" (buffer-string)))
-                (should (string-search ":SOURCE:" (buffer-string)))))))
-      (chai-test--kill-heading-export-buffer)
-      (delete-directory directory t))))
-
-(ert-deftest chai-test-export-preview-buffer ()
-  "Preview buffer contains rendered Org content and is editable."
-  (chai-test--kill-preview-buffer)
-  (let ((chai-export-preview-directory "/tmp/preview"))
-    (chai-test--with-temp-org "[[chai:important][hi]]"
-      (setq-local buffer-file-name "/tmp/source.org")
-      (chai-test--with-export-env
-        (chai-export-preview)
-        (let ((buf (get-buffer "*Chai Export Preview*")))
-          (should buf)
-          (with-current-buffer buf
-            (should (string= (buffer-string)
-                             (concat "* [IMPORTANT] hi\n"
-                                     ":PROPERTIES:\n"
-                                     ":SOURCE: [[file:/tmp/source.org::1][L1]]\n"
-                                     ":END:\n")))
-            (should (eq major-mode 'org-mode))
-            (should (not buffer-read-only))
-            (should (string= buffer-file-name "/tmp/preview/source_chai.org"))
-            (should-not (string-search "#+SEQ_TODO:" (buffer-string)))
-            (should-not (string-search "#+TITLE:" (buffer-string)))
-            (should (buffer-modified-p))))))))
-
-(ert-deftest chai-test-export-preview-buffer-saves-file ()
-  "Preview buffer can be saved to the associated preview file."
-  (chai-test--kill-preview-buffer)
-  (let ((chai-export-preview-directory (make-temp-file "chai-preview" t)))
-    (chai-test--with-temp-org "#+TITLE: Source Title\n[[chai:important][hi]]"
-      (setq-local buffer-file-name "/tmp/source.org")
-      (chai-test--with-export-env
-        (chai-export-preview)
-        (with-current-buffer "*Chai Export Preview*"
-          (basic-save-buffer)
-          (let ((file buffer-file-name))
-            (should (file-exists-p file))
-            (should (string-match-p
-                     "\\* \\[IMPORTANT\\] hi"
-                     (with-temp-buffer
-                       (insert-file-contents file)
-                       (buffer-string)))))
-          (should-not (buffer-modified-p)))))))
-
-(ert-deftest chai-test-export-preview-save-writes-file ()
-  "chai-export-preview-save writes the current export directly."
-  (let ((chai-export-preview-directory (make-temp-file "chai-preview" t)))
-    (chai-test--with-temp-org "#+TITLE: Source Title\n[[chai:important][hi]]"
-      (setq-local buffer-file-name "/tmp/source.org")
-      (chai-test--with-export-env
-        (let ((file (chai-export-preview-save)))
-          (should (file-exists-p file))
-          (should (string= file (expand-file-name "source_chai.org" chai-export-preview-directory)))
-          (should (string-match-p
-                   "\\* \\[IMPORTANT\\] hi"
-                   (with-temp-buffer
-                     (insert-file-contents file)
-                     (buffer-string)))))))))
-
-(ert-deftest chai-test-export-preview-no-file-name ()
-  "Preview command errors from a source buffer without file name."
-  (chai-test--kill-preview-buffer)
-  (chai-test--with-temp-org "[[chai:important][hi]]"
-    (should-error (chai-export-preview) :type 'user-error)))
-
-(ert-deftest chai-test-export-preview-source-links ()
-  "Source links in the preview point to the original source file."
-  (chai-test--kill-preview-buffer)
-  (let ((chai-export-preview-directory "/tmp/preview"))
-    (chai-test--with-temp-org "[[chai:important][hi]]"
-      (setq-local buffer-file-name "/tmp/source.org")
-      (chai-export-preview)
-      (with-current-buffer "*Chai Export Preview*"
-        (should (string-search "file:/tmp/source.org" (buffer-string)))
-        (should-not (string-search "preview/source_chai.org" (buffer-string)))))))
-
-(ert-deftest chai-test-export-preview-guards-modified-buffer ()
-  "Rerunning the command on a modified preview buffer asks before replacing."
-  (chai-test--kill-preview-buffer)
-  (let ((chai-export-preview-directory "/tmp/preview"))
-    (chai-test--with-temp-org "[[chai:important][hi]]"
-      (setq-local buffer-file-name "/tmp/source.org")
-      (chai-export-preview)
-      (let ((buf (get-buffer "*Chai Export Preview*")))
-        (with-current-buffer buf
-          (goto-char (point-max))
-          (insert "\nuser edit")
-          (set-buffer-modified-p t))
-        (advice-add 'y-or-n-p :override #'chai-test--y-or-n-p-nil)
-        (unwind-protect
-            (should-error (chai-export-preview) :type 'user-error)
-          (advice-remove 'y-or-n-p #'chai-test--y-or-n-p-nil))
-        (with-current-buffer buf
-          (should (string-search "user edit" (buffer-string)))
-          (should (buffer-modified-p)))))))
-
-(ert-deftest chai-test-export-preview-replaces-when-confirmed ()
-  "Rerunning the command replaces a modified preview buffer when confirmed."
-  (chai-test--kill-preview-buffer)
-  (let ((chai-export-preview-directory "/tmp/preview"))
-    (chai-test--with-temp-org "[[chai:important][hi]]"
-      (setq-local buffer-file-name "/tmp/source.org")
-      (chai-export-preview)
-      (let ((buf (get-buffer "*Chai Export Preview*")))
-        (with-current-buffer buf
-          (goto-char (point-max))
-          (insert "\nuser edit")
-          (set-buffer-modified-p t))
-        (advice-add 'y-or-n-p :override #'chai-test--y-or-n-p-t)
-        (unwind-protect
-            (chai-export-preview)
-          (advice-remove 'y-or-n-p #'chai-test--y-or-n-p-t))
-        (with-current-buffer buf
-          (should-not (string-search "user edit" (buffer-string)))
-          (should (buffer-modified-p)))))))
 
 ;;; The table of marks
 
@@ -2404,11 +2245,10 @@ must carry it."
       "* Empty\n#+BEGIN_CHAI_COMMENT\n\n#+END_CHAI_COMMENT\n"
     (should (equal "" (chai--export-items-as-org (chai--collect-items))))))
 
-(ert-deftest chai-test-export-outline-preview-copy-and-save-agree ()
-  "Preview, Org copy and direct save share the same chapter structure."
-  (let ((chai-export-preview-directory (make-temp-file "chai-outline" t))
-        (kill-ring nil))
-    (chai-test--kill-preview-buffer)
+(ert-deftest chai-test-export-outline-copy-and-heading-agree ()
+  "Org copy and the heading buffer share the same chapter structure."
+  (let ((kill-ring nil))
+    (chai-test--kill-heading-export-buffer)
     (unwind-protect
         (chai-test--with-temp-org "* Chapter\n** Section\n[[chai:key][Note]]\n"
           (setq-local buffer-file-name "/tmp/source.org")
@@ -2417,16 +2257,18 @@ must carry it."
             (should (equal (chai-test--export-headlines expected)
                            '("* Chapter" "** Section" "*** [KEY] Note")))
             (save-window-excursion
-              (chai-export-preview))
-            (with-current-buffer "*Chai Export Preview*"
+              (chai-export-heading))
+            (with-current-buffer "*Chai Heading Export*"
               (should (equal (buffer-string) expected))
-              (should-not buffer-read-only))
-            (let ((file (chai-export-preview-save)))
-              (with-temp-buffer
-                (insert-file-contents file)
-                (should (equal (buffer-string) expected))))))
-      (chai-test--kill-preview-buffer)
-      (delete-directory chai-export-preview-directory t))))
+              (should-not buffer-file-name))))
+      (chai-test--kill-heading-export-buffer))))
+
+(ert-deftest chai-test-export-writes-no-file ()
+  "No export command writes the marks to a file."
+  (should-not (fboundp 'chai-export-preview))
+  (should-not (fboundp 'chai-export-preview-save))
+  (should-not (boundp 'chai-export-preview-directory))
+  (should-not (boundp 'chai-export-heading-file)))
 
 ;;; Store and insert notes
 

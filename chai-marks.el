@@ -133,8 +133,8 @@ Kept for this session only: a tick means nothing to another one.")
 
 (defun chai-marks--book-id (file)
   "Return the Library ID of FILE when it is a book of the Library, or nil.
-Only a file under `chai-library-directory' is a book: an export preview
-or an archived copy keeps the ID in its name and must not stand for it.
+Only a file under `chai-library-directory' is a book: an archived copy
+keeps the ID in its name and must not stand for it.
 The name rule is `chai--export-source-id''s, kept here so this file does
 not need `chai' loaded to tell a book."
   (when (and (stringp file)
