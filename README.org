@@ -790,6 +790,12 @@ Yibie <yibie@outlook.com>
 
 ** Unreleased
 
+- *IDs are unique.* A new ID moves to the next free second when a book
+  already has it; books imported within one second used to share one, and a
+  =chai:= link opened whichever came first.  A loose file that carries another
+  book's =:ID:= is adopted under a fresh one.
+- *Long titles fit.* A generated file name is kept under 250 bytes by
+  shortening the title; a longer one failed to rename on every scan.
 - *Marks stay in the book.* =chai-marks.el= keeps where each book's highlights
   and comments are, and the context panel leads back to them: =RET= or a click
   goes to the entry, =n= / =p= move between entries.

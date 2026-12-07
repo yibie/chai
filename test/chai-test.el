@@ -821,6 +821,70 @@ Binds a small `chai-highlight-types' and freezes the exported timestamp."
       (chai-test--kill-file-buffers-under dir)
       (delete-directory dir t))))
 
+;; A batch imported within one second once shared a single ID.
+(ert-deftest chai-test-library-generate-id-skips-taken-ids ()
+  "A new ID moves to the next free second, past books and IDs already issued."
+  (let* ((dir (make-temp-file "chai-library-" t))
+         (now (date-to-time "2025-01-01 12:00:00")))
+    (unwind-protect
+        (let* ((chai-library-directory dir)
+               (taken (format-time-string chai-library-id-format now)))
+          (with-temp-file (expand-file-name (concat taken "__A__One.org") dir)
+            (insert "* One\n"))
+          (cl-letf (((symbol-function 'current-time) (lambda () now)))
+            (let ((a (chai-library--generate-id)))
+              (should (equal a (format-time-string chai-library-id-format
+                                                   (time-add now 1))))
+              ;; Each caller names its file before asking again.
+              (with-temp-file (expand-file-name (concat a "__B__Two.org") dir)
+                (insert "* Two\n"))
+              (should (equal (chai-library--generate-id)
+                             (format-time-string chai-library-id-format
+                                                 (time-add now 2))))))
+          (should-not (chai-library--free-id-p taken))
+          (should-not (chai-library--free-id-p "not-an-id")))
+      (delete-directory dir t))))
+
+(ert-deftest chai-test-library-adoption-refuses-a-taken-id ()
+  "A loose file carrying another book's ID is adopted under an ID of its own."
+  (let* ((dir (make-temp-file "chai-library-" t))
+         (taken "20250101T120000")
+         (file (expand-file-name "Copied Note.org" dir)))
+    (unwind-protect
+        (let ((chai-library-directory dir))
+          (with-temp-file (expand-file-name (concat taken "__A__One.org") dir)
+            (insert "* One\n:PROPERTIES:\n:ID: " taken "\n:END:\n"))
+          (with-temp-file file
+            (insert "* Copied Note\n:PROPERTIES:\n:ID: " taken "\n:END:\nBody\n"))
+          (let* ((result (chai-library--rename-to-managed file))
+                 (new-path (cdr result))
+                 (id (substring (file-name-nondirectory new-path) 0 15)))
+            (should (eq (car result) 'success))
+            (should-not (equal id taken))
+            (with-temp-buffer
+              (insert-file-contents new-path)
+              (should (string-match-p (concat "^:ID: " id "$") (buffer-string)))
+              (should-not (string-match-p taken (buffer-string))))))
+      (chai-test--kill-file-buffers-under dir)
+      (delete-directory dir t))))
+
+(ert-deftest chai-test-library-long-title-fits-a-file-name ()
+  "A title too long for a file name is shortened, and the book is adopted."
+  (let* ((dir (make-temp-file "chai-library-" t))
+         (title (concat "X 上的 Mitchell Hashimoto：" (make-string 200 ?长)))
+         (file (expand-file-name "Long.org" dir)))
+    (unwind-protect
+        (let ((chai-library-directory dir))
+          (with-temp-file file (insert "#+TITLE: " title "\n"))
+          (let* ((result (chai-library--rename-to-managed file))
+                 (name (file-name-nondirectory (cdr result))))
+            (should (eq (car result) 'success))
+            (should (<= (string-bytes (encode-coding-string name 'utf-8))
+                        chai-library--filename-max-bytes))
+            (should (string-match-p "__X-上的-Mitchell-Hashimoto：长+\\.org\\'" name))))
+      (chai-test--kill-file-buffers-under dir)
+      (delete-directory dir t))))
+
 (ert-deftest chai-test-library-scan-auto-adopts-unmanaged-files ()
   "Scanning the library adopts unmanaged org files automatically."
   (let* ((dir (make-temp-file "chai-library-" t))

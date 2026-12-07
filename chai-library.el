@@ -131,9 +131,40 @@ default and is not shown."
 ;; - chai-library-table-column-widths: for configurable column widths
 ;; These are not currently used but kept for backward compatibility.
 
+(defun chai-library--taken-ids ()
+  "Return a table of the IDs that name files in the Library.
+Every caller of `chai-library--generate-id' renames or creates its file
+before asking again, so the directory is the whole answer."
+  (let ((ids (make-hash-table :test 'equal)))
+    (when (and (stringp chai-library-directory)
+               (file-directory-p chai-library-directory))
+      (dolist (name (directory-files chai-library-directory nil "__" t))
+        (when (string-match "\\`\\([^_]+\\)__" name)
+          (puthash (match-string 1 name) t ids))))
+    ids))
+
 (defun chai-library--generate-id ()
-  "Generate a new ID string using `chai-library-id-format'."
-  (format-time-string chai-library-id-format))
+  "Generate a new ID string using `chai-library-id-format'.
+The ID is the current time; when a book already has it, the next free
+second is used.  Without this a batch imported within one second shared
+a single ID, and a `chai:' link to it opened whichever came first."
+  (let ((taken (chai-library--taken-ids))
+        (time (current-time))
+        (tries 0)
+        id)
+    (while (gethash (setq id (format-time-string chai-library-id-format time))
+                    taken)
+      (when (> (setq tries (1+ tries)) 3600)
+        (error "Chai Library: no free ID within an hour of %s" id))
+      (setq time (time-add time 1)))
+    id))
+
+(defun chai-library--free-id-p (id)
+  "Return ID when it is a valid Chai ID that no book has yet, else nil."
+  (and (stringp id)
+       (string-match-p chai-library-id-regexp id)
+       (not (gethash id (chai-library--taken-ids)))
+       id))
 
 (defun chai-library--normalize-metadata-string (s)
   "Normalize metadata string S.
@@ -322,7 +353,9 @@ If the file has no headline, creates one with the ID in a PROPERTIES drawer."
          (id (cond
               ((and (stringp preferred-id) (string-match-p chai-library-id-regexp preferred-id)) preferred-id)
               ((and (stringp id-from-name) (string-match-p chai-library-id-regexp id-from-name)) id-from-name)
-              ((and (stringp id-from-meta) (string-match-p chai-library-id-regexp id-from-meta)) id-from-meta)
+              ;; An ID carried inside the file is kept only while no other
+              ;; book has it: a copied file brings its source's ID along.
+              ((chai-library--free-id-p id-from-meta))
               (t (chai-library--generate-id)))))
     ;; Use new function that handles files without headlines
     (chai-library--ensure-book-structure file-path id)
@@ -501,8 +534,25 @@ Used by `chai:' links."
        :file-path file-path
        :modified mod-time))))
 
+(defconst chai-library--filename-max-bytes 250
+  "Most bytes a generated file name may take.
+File systems stop at 255; a tweet saved whole as a title went past it, and
+the rename failed every time the Library was scanned.")
+
+(defun chai-library--truncate-bytes (string bytes)
+  "Return STRING cut at a character boundary to at most BYTES in UTF-8."
+  (let ((end (length string)))
+    (while (and (> end 0)
+                (> (string-bytes (encode-coding-string
+                                  (substring string 0 end) 'utf-8))
+                   bytes))
+      (setq end (1- end)))
+    (substring string 0 end)))
+
 (defun chai-library--generate-filename (book)
-  "Generate standard filename from BOOK struct."
+  "Generate standard filename from BOOK struct.
+The title is shortened when the whole name would not fit
+`chai-library--filename-max-bytes'."
   (let* ((safe-author (chai-library--sanitize-filename-component
                        (chai-book-author book) ""))
          (safe-title (chai-library--sanitize-filename-component
@@ -513,10 +563,14 @@ Used by `chai:' links."
          (state-part (or (chai-library--format-state-suffix
                           (chai-book-status book)
                           (chai-book-rating book))
-                         "")))
-    (if (string-empty-p safe-author)
-        (format "%s__%s%s%s.org" (chai-book-id book) safe-title kw-part state-part)
-      (format "%s__%s__%s%s%s.org" (chai-book-id book) safe-author safe-title kw-part state-part))))
+                         ""))
+         (head (if (string-empty-p safe-author)
+                   (format "%s__" (chai-book-id book))
+                 (format "%s__%s__" (chai-book-id book) safe-author)))
+         (tail (concat kw-part state-part ".org"))
+         (room (- chai-library--filename-max-bytes
+                  (string-bytes (encode-coding-string (concat head tail) 'utf-8)))))
+    (concat head (chai-library--truncate-bytes safe-title (max room 1)) tail)))
 
 (defun chai-library--rename-to-managed (file-path &optional dry-run)
   "Rename FILE-PATH to the managed Chai filename format.
@@ -537,9 +591,8 @@ modifications."
              (title (plist-get meta :title))
              (author (plist-get meta :author)))
         (let* ((id-from-meta (plist-get meta :id))
-               (id (or (and (stringp id-from-meta)
-                            (string-match-p chai-library-id-regexp id-from-meta)
-                            id-from-meta)
+               ;; See `chai-library--ensure-file-id': a taken ID is not kept.
+               (id (or (chai-library--free-id-p id-from-meta)
                        (chai-library--generate-id)))
                (keywords (plist-get meta :keywords))
                (status-rating (plist-get meta :status))
