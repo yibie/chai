@@ -1218,6 +1218,7 @@ position and use it even when point has moved elsewhere."
           (book (expand-file-name "20240101T120000__Author__Book Title.org" library))
           (chai-library-directory library)
           (chai-marks-file (expand-file-name "marks.eld" library))
+          (chai-index-file (expand-file-name "no-index.db" library))
           (chai-marks-save-delay 3600)
           (chai-marks--table nil)
           (chai-marks--ticks (make-hash-table :test 'equal)))
@@ -1353,6 +1354,82 @@ position and use it even when point has moved elsewhere."
         (let ((record (chai-marks-book "20240101T120000")))
           (should (equal (plist-get record :file) (expand-file-name again)))
           (should (= 2 (length (plist-get record :marks)))))))))
+
+(ert-deftest chai-test-show-book-marks-without-opening-the-book ()
+  "A book's marks show beside the Library without visiting it; a click opens it there."
+  (chai-test--with-marks
+    (save-window-excursion
+      (let ((win (chai-show-book-marks book)))
+        (should-not (find-buffer-visiting book))
+        (with-current-buffer (window-buffer win)
+          (should (string-match-p "\\` The Book\n\n KEY (1)\n  L4    important words\n"
+                                  (buffer-substring-no-properties (point-min) (point-max))))
+          (goto-char (point-min))
+          (chai-context-panel-next)
+          (chai-context-panel-visit))
+        (let ((source (find-buffer-visiting book)))
+          (should source)
+          (should (eq (window-buffer (selected-window)) source))
+          (with-current-buffer source
+            (should (string-prefix-p "[[chai:key][important words]]"
+                                     (buffer-substring-no-properties
+                                      (window-point (selected-window))
+                                      (point-max))))))))
+    (should (eq (lookup-key chai-library-mode-map (kbd "h")) #'chai-show-book-marks))
+    ;; Asked for by name, from anywhere: the Library's books are offered.
+    (let ((default-directory temporary-file-directory)
+          offered)
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_prompt files &rest _)
+                   (setq offered files)
+                   (car files))))
+        (should (equal (chai--read-book-file) (expand-file-name book))))
+      (should (equal offered (list (file-name-nondirectory book)))))))
+
+;; Asked for by name, only the books holding marks are offered.
+(ert-deftest chai-test-read-book-file-offers-only-marked-books ()
+  "The index names books marked before the table; the table overrides it."
+  (chai-test--with-marks
+    (let* ((plain (expand-file-name "20240202T120000__Author__Plain.org" library))
+           (old (expand-file-name "20240303T120000__Author__Old--unread.org" library))
+           (renamed (expand-file-name "20240303T120000__Author__Old--done-5.org" library))
+           (stale (expand-file-name "20240404T120000__Author__Cleared.org" library))
+           ;; One import batch gave two books the same ID; only one is marked.
+           (twin (expand-file-name "20240505T120000__A__Marked twin.org" library))
+           (other (expand-file-name "20240505T120000__B__Plain twin.org" library))
+           offered)
+      (with-temp-file plain (insert "* Plain\nNo marks here.\n"))
+      (with-temp-file renamed (insert chai-test--marks-book))
+      (with-temp-file stale (insert "* Cleared\nThe marks were removed.\n"))
+      (with-temp-file twin (insert chai-test--marks-book))
+      (with-temp-file other (insert "* Plain twin\n"))
+      ;; The table has read the cleared book as its file stands: no marks.
+      (chai-marks-book "20240404T120000" stale)
+      (cl-letf (((symbol-function 'chai-index-marked-files)
+                 ;; The index is older: it has the renamed book under its
+                 ;; old name, and still thinks the cleared book is marked.
+                 (lambda () (list old stale twin)))
+                ((symbol-function 'completing-read)
+                 (lambda (_prompt files &rest _)
+                   (setq offered files)
+                   (car files))))
+        ;; Nothing yet in the table with marks: only the index's books,
+        ;; and of the twins only the one the index named.
+        (should (equal (chai--read-book-file) twin))
+        (should (equal offered (mapcar #'file-name-nondirectory (list twin renamed))))
+        ;; A book the table recorded with marks joins them, newest first.
+        (chai-marks-book "20240101T120000" book)
+        (chai--read-book-file)
+        (should (equal offered (mapcar #'file-name-nondirectory
+                                       (list twin renamed book)))))
+      ;; A renamed file whose ID another book shares cannot be told apart.
+      (let ((gone (expand-file-name "20240505T120000__A__Old name.org" library)))
+        (cl-letf (((symbol-function 'chai-index-marked-files) (lambda () (list gone))))
+          (should (equal (chai--marked-book-files)
+                         (list (file-name-nondirectory book))))))
+      ;; No index and nothing marked in the table: say so.
+      (let ((chai-marks--table (make-hash-table :test 'equal)))
+        (should-error (chai--read-book-file) :type 'user-error)))))
 
 (ert-deftest chai-test-context-panel-leads-back-to-the-mark ()
   "The panel lists highlights by type and comments last; an entry goes back to its place."

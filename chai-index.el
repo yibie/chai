@@ -212,6 +212,22 @@ nothing, which is worth the extra work when the rebuild has finished."
                           "PRAGMA wal_checkpoint(TRUNCATE)"
                         "PRAGMA wal_checkpoint(PASSIVE)")))))
 
+(defun chai-index-marked-files ()
+  "Return the files the search index records as holding a highlight or comment.
+Nil when there is no index, or it cannot be read: asking must not create
+one.  The answer is as old as the index, so a caller pairs it with the
+table of marks, which knows what changed since."
+  (when (and (file-exists-p chai-index-file)
+             (fboundp 'sqlite-available-p) (sqlite-available-p))
+    (condition-case nil
+        (mapcar #'car
+                (sqlite-select
+                 (chai-index--db)
+                 "SELECT d.path FROM documents d
+                  WHERE EXISTS (SELECT 1 FROM chunks c
+                                WHERE c.doc = d.id AND c.hl_types <> '')"))
+      (error nil))))
+
 (defun chai-index-close ()
   "Close the index connection, if one is open."
   (interactive)

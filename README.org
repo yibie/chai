@@ -128,6 +128,7 @@ Customize via these variables:
 | =chai-library-import-archive= | Archive directory | =~/.emacs.d/chai/archive/= |
 | =chai-stored-notes-keep-after-insertion= | Keep stored notes after inserting them | =nil= |
 | =chai-index-file= | Search index database | =~/.emacs.d/chai/index.db= |
+| =chai-context-panel-width= | Width of the context panel (fraction of the frame, or columns) | =0.4= |
 | =chai-marks-file= | Where each book's highlights and comments are | =~/.emacs.d/chai/marks.eld= |
 | =chai-index-preview-chars= | Passage text stored for display | =240= |
 | =chai-index-chunk-max-chars= | Upper bound on a passage | =800= |
@@ -225,6 +226,7 @@ Run =M-x chai-library-open= to open the library interface (full-frame):
 | =c= | Clear filter |
 | =S= | Toggle sort order |
 | =g= | Refresh list |
+| =h= | Show the book's highlights and comments without opening it |
 
 The =?= key opens a *transient* quick-command menu — it is a shortcut palette, not a
 persistent operating panel. Use it to run a single command and return to the table.
@@ -349,6 +351,11 @@ work as it happens. Opening a book, every highlight and comment command, and
 saving a book record it; a book changed outside Emacs is read again when it
 is next asked for. It is kept in =chai-marks-file= between sessions and, like
 the search index, costs only a re-read if deleted.
+
+To see a book's marks without opening it, press =h= on it in the Library table,
+or run =M-x chai-show-book-marks= and pick from the books that hold highlights
+or comments. The same panel opens; a
+click on an entry opens the book there.
 
 Another package can ask for a book's marks without opening the book:
 =(chai-marks-book ID)= returns its =:title=, =:file= and =:marks=.
@@ -796,6 +803,8 @@ Yibie <yibie@outlook.com>
   book's =:ID:= is adopted under a fresh one.
 - *Long titles fit.* A generated file name is kept under 250 bytes by
   shortening the title; a longer one failed to rename on every scan.
+- =M-x chai-show-book-marks= offers only the books that hold highlights or
+  comments.
 - *Marks stay in the book.* =chai-marks.el= keeps where each book's highlights
   and comments are, and the context panel leads back to them: =RET= or a click
   goes to the entry, =n= / =p= move between entries.

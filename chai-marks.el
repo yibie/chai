@@ -259,15 +259,18 @@ the book is parsed only when it changed."
   (when-let* ((book (chai-library-find-by-id id)))
     (chai-book-file-path book)))
 
-(defun chai-marks-book (id)
+(defun chai-marks-book (id &optional file)
   "Return what is known of the marks of the Library book ID, or nil.
+FILE, when the caller knows it, is where the book is; the Library is then
+not looked through.
 The result is a plist: `:file', `:title' and `:marks', each mark a plist of
 `:kind' (`highlight' or `comment'), `:type', `:note', `:line', `:beg',
 `:end', `:outline' and `:preview'.  A book open in a buffer is taken from
 the buffer as it is; a book whose file changed since it was recorded is
 read again; a book never recorded is found in the Library and read."
   (let* ((record (gethash id (chai-marks--table)))
-         (file (or (and record (plist-get record :file)
+         (file (or (and file (file-exists-p file) (expand-file-name file))
+                   (and record (plist-get record :file)
                         (file-exists-p (plist-get record :file))
                         (plist-get record :file))
                    (chai-marks--locate id)))

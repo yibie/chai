@@ -127,6 +127,7 @@
     ("d"   . chai-library-delete)
     ("f"   . chai-library-search)
     ("F"   . chai-library-search-book)
+    ("h"   . chai-show-book-marks)
     ("0"   . chai-library-set-rating-0)
     ("1"   . chai-library-set-rating-1)
     ("2"   . chai-library-set-rating-2)
@@ -172,7 +173,8 @@ Set this before loading `chai-library-table', or call
     ("5" "5 stars" chai-library-set-rating-5)]
    ["Search"
     ("f" "search library" chai-library-search)
-    ("F" "search this book" chai-library-search-book)]
+    ("F" "search this book" chai-library-search-book)
+    ("h" "highlights" chai-show-book-marks)]
    ["Files"
     ("R" "auto rename all" chai-library-auto-rename-all)
     ("d" "delete" chai-library-delete)]])
