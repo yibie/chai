@@ -41,32 +41,29 @@ The workflow now has five connected parts:
 📖 Read → 🔖 Mark → 🔎 Find → 💬 Ask with citations → ✍️ Export with chapter context
 #+end_quote
 
-** What's new in v2.1.0
+** What's new in v3.0.0
 
-- *Finish a book, drop its notes anywhere.* =M-x chai-store-notes= snapshots a
-  document's marks like =org-store-link= does for a link; =M-x
-  chai-insert-stored-notes= puts them under any heading in your own notes,
-  wrapped in a heading named after the book with a link back to it.
-- *Notes keep their place in the book.* Org copy, heading buffers and stored
-  notes now reproduce the relevant source heading path. A note under
-  “Chapter 5 → Consensus → Raft” remains under that structure instead of becoming
-  an unrelated top-level item. Headings without notes are omitted.
-- *Search the Library without blocking Emacs.* A side-car SQLite index rebuilds
-  incrementally in a separate process, supports Chinese without an external
-  segmenter, ranks marked passages higher, and opens a result at its exact source
-  position. From the Library table, press =f= for every book or =F= for the book
-  at point.
-- *Ask with sources you can inspect.* =chai-context.el= provides numbered
-  passages and citation validation; =chai-superchat.el= connects that contract to
-  superchat; =chai-ask= is the standalone fallback. Optional vector recall adds
-  meaning-based matches as a third fused search channel.
-- *No migration trap.* Source books remain ordinary Org files. The search and
-  vector indexes are disposable side-car databases; deleting them only requires
-  a rebuild.
+- *Marks stay in the book, and you can browse them without it.* Highlights and
+  comments are still written in the Org text; =chai-marks.el= only remembers
+  where they are.  In the Library table press =h= on a book, or run
+  =M-x chai-show-book-marks=: its marks open in a side panel, laid out under the
+  book's headings, without opening the book.  Below the panel the books that
+  hold marks are listed; pick one to switch.  =RET= or a click on a mark opens
+  the book there.
+- *The panel beside an open book leads back too.* =M-x
+  chai-context-panel-toggle= lists the book's marks by type; =RET= or a click
+  goes to one, =n= / =p= move between them.
+- *Every book has its own ID.* Books imported within one second used to share
+  one, and a =chai:= link opened whichever came first.  New IDs skip taken
+  seconds, and an over-long title no longer stops a file from being renamed.
+- *Breaking: no more export to files.* =chai-export-preview=,
+  =chai-export-preview-save=, =chai-export-preview-directory= and
+  =chai-export-heading-file= are removed; remove them from your configuration.
+  Copying to the kill ring, =chai-export-heading='s temporary buffer and stored
+  notes remain.
 
-Try the smallest useful path: run =M-x chai-index-rebuild=, then
-=M-x chai-search=. To verify structured export, place a Chai mark below nested
-Org headings and run =M-x chai-export-heading=.
+Upgrading an existing Library: after updating, run =M-x chai-index-rebuild=
+once, so the search index knows every book by its file name.
 
 ** Demo
 
@@ -798,7 +795,7 @@ Yibie <yibie@outlook.com>
 
 * Changelog
 
-** Unreleased
+** v3.0.0 (2026-12)
 
 - *IDs are unique.* A new ID moves to the next free second when a book
   already has it; books imported within one second used to share one, and a
@@ -808,7 +805,8 @@ Yibie <yibie@outlook.com>
   shortening the title; a longer one failed to rename on every scan.
 - =M-x chai-show-book-marks= offers only the books that hold highlights or
   comments, lays the marks out under the book's headings, and lists the
-  marked books below the panel to switch between them.
+  marked books below the panel to switch between them.  A short gap,
+  =chai-context-panel-entry-gap=, separates two entries.
 - *Marks stay in the book.* =chai-marks.el= keeps where each book's highlights
   and comments are, and the context panel leads back to them: =RET= or a click
   goes to the entry, =n= / =p= move between entries.

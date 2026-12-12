@@ -35,25 +35,21 @@ Chai 是一个本地优先的 Emacs 阅读工作流：把一个 Org 书库变成
 📖 阅读 → 🔖 标记 → 🔎 找回 → 💬 带引用提问 → ✍️ 带章节上下文导出
 #+end_quote
 
-** v2.1.0 新特性
+** v3.0.0 新特性
 
-- *读完一本，笔记放到哪都行。* =M-x chai-store-notes= 像 =org-store-link= 收集链接
-  那样收集整篇标记；=M-x chai-insert-stored-notes= 把它们插到你自己笔记的任意标题下，
-  外面套一个以书名命名、带回链的标题。
-- *笔记不会丢掉它在书里的位置。* Org 复制、heading buffer 和 stored notes 都会
-  还原相关的原文标题路径。位于“第五章 → 共识协议 → Raft”下的笔记仍在这套结构里，
-  而不是变成无上下文的一级条目；没有笔记的标题不会导出。
-- *全库检索不会卡住 Emacs。* 旁路 SQLite 索引在独立进程中增量重建；中文无需外部
-  分词器；标记过的段落优先；打开结果会落在原文精确位置。Library 表格中按 =f= 搜全库，
-  按 =F= 只搜光标所在的书。
-- *答案带有可检查的来源。* =chai-context.el= 提供编号段落和引用校验，
-  =chai-superchat.el= 把这套契约接入 superchat，=chai-ask= 是不使用聊天客户端时的退路；
-  可选向量召回则增加按语义匹配的第三路检索。
-- *没有迁移陷阱。* 原书始终是普通 Org 文件；全文与向量索引都是可丢弃的旁路数据库，
-  删除后只需重建。
+- *高亮留在书里，不开书也能翻。* 高亮和批注仍然写在 Org 正文里，=chai-marks.el= 只记
+  它们在哪里。在书库表格里对着一本书按 =h=，或运行 =M-x chai-show-book-marks=：这本书
+  的高亮在侧边面板里按章节标题排列，书本身不用打开。面板下方列出所有有高亮的书，点一本
+  就切换。=RET= 或点击一条高亮，打开书并跳到那里。
+- *跟着书读的面板也能跳回原处。* =M-x chai-context-panel-toggle= 按类型列出这本书的高亮，
+  =RET= 或点击跳到那一条，=n= / =p= 上下移动。
+- *每本书有自己的 ID。* 以前同一秒内导入的一批书共用一个 ID，=chai:= 链接打开哪本全凭
+  顺序。新 ID 会跳过已被占用的秒；标题过长也不会再让文件改名失败。
+- *不兼容：不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
+  =chai-export-preview-directory= 和 =chai-export-heading-file=，请从配置中去掉它们。
+  复制到剪贴板、=chai-export-heading= 的临时 buffer 和 stored notes 保留。
 
-最短验证路径：先运行 =M-x chai-index-rebuild=，再运行 =M-x chai-search=。要验证
-结构化导出，在多层 Org 标题下放一个 Chai 标记，然后运行 =M-x chai-export-heading=。
+已有书库升级后，请运行一次 =M-x chai-index-rebuild=，让搜索索引用上每本书现在的文件名。
 
 ** 演示
 
@@ -695,13 +691,13 @@ Yibie <yibie@outlook.com>
 
 * Changelog
 
-** Unreleased
+** v3.0.0 (2026-12)
 
 - *ID 不再重复。* 生成新 ID 时，如果这一秒已被某本书占用，就顺延到下一个空闲的秒。以前同一秒内
   导入的一批书共用一个 ID，=chai:= 链接打开哪本全凭顺序。没有 ID 前缀的文件如果带着别的书的
   =:ID:=，收编时会换一个新的。
 - *长标题放得下。* 生成的文件名超过 250 字节时截短标题；以前这样的文件每次扫描都改名失败。
-- =M-x chai-show-book-marks= 只列出有高亮或批注的书；高亮按章节标题排列，面板下方的书单可以点选切换。
+- =M-x chai-show-book-marks= 只列出有高亮或批注的书；高亮按章节标题排列，面板下方的书单可以点选切换；两条高亮之间留一小段空（=chai-context-panel-entry-gap=）。
 - *高亮和批注留在书里。* =chai-marks.el= 记录每本书的高亮和批注在哪里，上下文面板可以
   跳回原处：=RET= 或鼠标点击跳到条目，=n= / =p= 在条目之间移动。
 - *不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
