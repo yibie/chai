@@ -62,6 +62,8 @@ The workflow now has five connected parts:
   Copying to the kill ring, =chai-export-heading='s temporary buffer and stored
   notes remain.
 
+[[file:pics/chai-marks-browse.png]]
+
 Upgrading an existing Library: after updating, run =M-x chai-index-rebuild=
 once, so the search index knows every book by its file name.
 
@@ -280,6 +282,7 @@ highlight model.
 | =M-x chai-store-notes= | Store the document's marks to insert elsewhere |
 | =M-x chai-insert-stored-notes= | Insert stored marks under the heading at point |
 | =M-x chai-context-panel-toggle= | Toggle highlight overview panel |
+| =M-x chai-show-book-marks= | Show a book's marks without opening it, with the marked books listed below |
 | =M-x chai-refresh-annotations= | Refresh annotation overlays |
 
 ** Highlighting System
@@ -335,30 +338,54 @@ The built-in light `key` face uses a more visible soft amber background so it
 does not disappear into a light editing background. Customize the face or
 replace its entry in `chai-highlight-types` when you prefer another palette.
 
-** Context Panel
+** Browsing Your Marks
 
-Run =M-x chai-context-panel-toggle= (or press =C-c p= when bound) to show
-the book's highlights grouped by type, and its comments after them, in a side
-window. The group of the highlight at point stands out. In the panel, =RET= or
-a click goes to the entry in the book, =n= and =p= move between entries, and
-=q= closes it.
+Highlights and comments stay in the book; nothing is exported. Chai shows
+them back to you in a side panel, in two ways.
 
-The marks stay in the book; nothing is exported. What the panel draws comes
-from a small table of where each book's marks are: kind, type, note, line,
-the outline they sit under, and a short preview. The table follows your
-work as it happens. Opening a book, every highlight and comment command, and
-saving a book record it; a book changed outside Emacs is read again when it
+*** A book's marks, without opening it
+
+In the Library table press =h= on a book, or run =M-x chai-show-book-marks= and
+pick from the books that hold highlights or comments. The book's marks open
+on the right, laid out under its headings in reading order, each with its line
+number and note. Below the panel every book that holds marks is listed; pick
+one to switch. The book itself opens only when you go to a mark.
+
+[[file:pics/chai-marks-browse.png]]
+
+| Where | Key | Function |
+|-------+-----+----------|
+| Panel | =RET= / click | Open the book at this mark |
+| Panel | =n= / =p= | Next / previous mark |
+| Book list | =RET= / click | Show this book's marks in the panel |
+| Book list | =n= / =p= | Next / previous book |
+| Either | =q= | Close the panel and the list |
+
+*** Beside an open book
+
+While reading, run =M-x chai-context-panel-toggle= (or press =C-c p= when bound)
+to list the book's highlights grouped by type, and its comments after them.
+The group of the highlight at point stands out, and the panel follows your
+edits. =RET= or a click goes to an entry, =n= / =p= move between entries, =q=
+closes it.
+
+[[file:pics/chai-context-panel.png]]
+
+*** Where the panel's data comes from
+
+The panel reads a small table of where each book's marks are: kind, type,
+note, line, the outline they sit under, and a short preview. The table follows
+your work as it happens. Opening a book, every highlight and comment command,
+and saving a book record it; a book changed outside Emacs is read again when it
 is next asked for. It is kept in =chai-marks-file= between sessions and, like
 the search index, costs only a re-read if deleted.
 
-To see a book's marks without opening it, press =h= on it in the Library table,
-or run =M-x chai-show-book-marks= and pick from the books that hold highlights
-or comments. The same panel opens, with the marks laid out under the book's
-headings; a click on an entry opens the book there. Below it the books that
-hold marks are listed: =RET= or a click on one shows its marks instead.
-
 Another package can ask for a book's marks without opening the book:
 =(chai-marks-book ID)= returns its =:title=, =:file= and =:marks=.
+
+Size and spacing: =chai-context-panel-width= (share of the frame),
+=chai-context-books-height= (height of the book list) and
+=chai-context-panel-entry-gap= (space between two entries).
 
 ** Free-Standing Comments
 
@@ -730,6 +757,7 @@ The =L25= link jumps to the source line in the original file.
 | =M-x chai-store-notes= | Store marks to insert elsewhere |
 | =M-x chai-insert-stored-notes= | Insert stored marks at point |
 | =M-x chai-context-panel-toggle= | Toggle highlight overview panel |
+| =M-x chai-show-book-marks= | Show a book's marks without opening it, with the marked books listed below |
 | =M-x chai-refresh-annotations= | Refresh annotation overlays |
 
 ** Search Commands
@@ -794,6 +822,11 @@ Yibie <yibie@outlook.com>
 - Design philosophy inspired by Zettelkasten and Progressive Summarization
 
 * Changelog
+
+** Unreleased
+
+- A highlight wrapped over several lines in the panel continues under its own
+  text, and wraps at words, Chinese included.
 
 ** v3.0.0 (2026-12)
 
