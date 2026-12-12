@@ -883,6 +883,12 @@ Otherwise, wrap the active region or insert an empty block at point."
   "The highlights and comments of one book, each a way back to its place.
 \\{chai-context-panel-mode-map}"
   (setq-local truncate-lines nil)
+  ;; Wrap at words, Chinese included, and without arrows in the fringe: a
+  ;; wrapped entry continues under its own text, see `wrap-prefix' below.
+  (setq-local word-wrap t)
+  (setq-local word-wrap-by-category t)
+  (setq-local fringe-indicator-alist
+              (cons '(continuation nil nil) fringe-indicator-alist))
   (setq-local cursor-type nil))
 
 (defun chai--context-panel-marks (buffer)
@@ -988,7 +994,8 @@ Each entry carries its position in SOURCE, so it leads back there."
      start (point)
      ;; A value of its own: neighbours sharing one `eq' value light up
      ;; together under the mouse, as one region.
-     (list 'chai-mark-pos (plist-get mark :beg)
+     (list 'wrap-prefix "        "
+           'chai-mark-pos (plist-get mark :beg)
            'mouse-face (list 'highlight)
            'help-echo "RET or click: go to it in the book"))
     (when chai-context-panel-entry-gap
