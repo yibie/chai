@@ -41,6 +41,14 @@
   "Customization group for Chai (拆) package."
   :group 'org)
 
+(defcustom chai-context-panel-entry-gap 0.4
+  "Height of the blank line between two entries of the context panel.
+A share of a line's height; nil puts no gap.  The gap goes between
+entries, not inside one: `line-spacing' would also split a long
+highlight wrapped over several lines, and its background with it."
+  :type '(choice (const :tag "No gap" nil) number)
+  :group 'chai)
+
 (defcustom chai-context-books-height 0.3
   "Height of the list of marked books below the panel.
 A number below 1 is a share of the frame; an integer is a count of lines."
@@ -982,7 +990,9 @@ Each entry carries its position in SOURCE, so it leads back there."
      ;; together under the mouse, as one region.
      (list 'chai-mark-pos (plist-get mark :beg)
            'mouse-face (list 'highlight)
-           'help-echo "RET or click: go to it in the book"))))
+           'help-echo "RET or click: go to it in the book"))
+    (when chai-context-panel-entry-gap
+      (insert (propertize "\n" 'face `(:height ,chai-context-panel-entry-gap))))))
 
 (defun chai--context-panel-insert-by-heading (marks)
   "Insert MARKS in the book's order under the headings that hold them.

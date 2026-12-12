@@ -1362,7 +1362,7 @@ position and use it even when point has moved elsewhere."
       (let ((win (chai-show-book-marks book)))
         (should-not (find-buffer-visiting book))
         (with-current-buffer (window-buffer win)
-          (should (string-match-p "\\` The Book\n\n Chapter 1\n   Section A\n  L4    important words\n"
+          (should (string-match-p "\\` The Book\n\n Chapter 1\n   Section A\n  L4    important words\n\n"
                                   (buffer-substring-no-properties (point-min) (point-max))))
           (goto-char (point-min))
           (chai-context-panel-next)
@@ -1452,17 +1452,21 @@ position and use it even when point has moved elsewhere."
           ;; Headings once each, in the book's order, each mark under its own.
           (should (string-match-p
                    (concat "\\` The Book\n\n"
-                           " Chapter 1\n   Section A\n  L4    important words\n"
-                           "  L5    my thought\n\n"
-                           " Chapter 2\n  L[0-9]+ +a second thought\n\n"
-                           " Chapter 3\n   Part X\n  L[0-9]+ +part x\n")
+                           " Chapter 1\n   Section A\n  L4    important words\n\n"
+                           "  L5    my thought\n\n\n"
+                           " Chapter 2\n  L[0-9]+ +a second thought\n\n\n"
+                           " Chapter 3\n   Part X\n  L[0-9]+ +part x\n\n")
                    (funcall text panel)))
           ;; Under the mouse one mark lights up, not its neighbours too.
           (with-current-buffer panel
             (goto-char (point-min))
             (search-forward "important words")
+            ;; It stops before the gap line, which leads nowhere.
             (should (= (next-single-property-change (point) 'mouse-face)
-                       (save-excursion (search-forward "L5") (line-beginning-position)))))
+                       (1- (save-excursion (search-forward "L5") (line-beginning-position)))))
+            (should-not (get-text-property
+                         (1- (save-excursion (search-forward "L5") (line-beginning-position)))
+                         'chai-mark-pos)))
           ;; Below the panel, the marked books, this one pointed at.
           (should list-win)
           (should (eq (window-parameter list-win 'window-side) 'right))
@@ -1472,7 +1476,7 @@ position and use it even when point has moved elsewhere."
             ;; Picking the other book shows its marks in the panel.
             (goto-char (point-min))
             (chai-book-list-show)
-            (should (string-match-p "\\` The Other Book\n\n Opening\n  L3    other words\n"
+            (should (string-match-p "\\` The Other Book\n\n Opening\n  L3    other words\n\n"
                                     (funcall text panel)))
             (should (string-prefix-p " ▶ The Other Book" (funcall text (current-buffer)))))
           ;; Closing the panel closes the list with it.
@@ -1511,7 +1515,7 @@ position and use it even when point has moved elsewhere."
            (panel (chai--render-context-panel marks nil source)))
       (with-current-buffer panel
         (let ((text (buffer-substring-no-properties (point-min) (point-max))))
-          (should (string-match-p "\\` KEY (1)\n  L4    important words\n\n COMMENT (1)\n  L5    my thought\n" text)))
+          (should (string-match-p "\\` KEY (1)\n  L4    important words\n\n\n COMMENT (1)\n  L5    my thought\n\n" text)))
         (goto-char (point-min))
         (chai-context-panel-next)
         (should (looking-at-p "  L4"))

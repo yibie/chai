@@ -117,6 +117,7 @@ Chai 默认使用以下目录结构（均在 =~/.emacs.d/chai/= 下）：
 | =chai-index-file= | 检索索引数据库 | =~/.emacs.d/chai/index.db= |
 | =chai-context-panel-width= | 上下文面板的宽度（占窗口框架的比例，或列数） | =0.4= |
 | =chai-context-books-height= | 面板下方书单的高度（占窗口框架的比例，或行数） | =0.3= |
+| =chai-context-panel-entry-gap= | 面板里两条高亮之间空行的高度（占一行高度的比例），=nil= 表示不留空 | =0.4= |
 | =chai-marks-file= | 每本书的高亮和批注在哪里 | =~/.emacs.d/chai/marks.eld= |
 | =chai-index-preview-chars= | 索引中为展示保存的段落字数 | =240= |
 | =chai-index-chunk-max-chars= | 单个段落的字数上限 | =800= |

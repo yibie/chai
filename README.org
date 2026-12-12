@@ -130,6 +130,7 @@ Customize via these variables:
 | =chai-index-file= | Search index database | =~/.emacs.d/chai/index.db= |
 | =chai-context-panel-width= | Width of the context panel (fraction of the frame, or columns) | =0.4= |
 | =chai-context-books-height= | Height of the list of marked books below the panel (fraction of the frame, or lines) | =0.3= |
+| =chai-context-panel-entry-gap= | Height of the blank line between two panel entries, as a share of a line; =nil= for none | =0.4= |
 | =chai-marks-file= | Where each book's highlights and comments are | =~/.emacs.d/chai/marks.eld= |
 | =chai-index-preview-chars= | Passage text stored for display | =240= |
 | =chai-index-chunk-max-chars= | Upper bound on a passage | =800= |
