@@ -1,0 +1,157 @@
+#+TITLE: Chai — 高亮、批注与笔记
+
+[[file:../README_cn.org][← 返回 README]]
+
+* 存储语法
+
+在阅读 Org 文件时，Chai 会根据选区是否包含实际换行，自动选择高亮的存储方式：
+
+- 连续文本：=[[chai:TYPE][TEXT]]=；带注释时使用 =[[chai:TYPE:NOTE][TEXT]]=
+- 跨行文本：使用 =#+BEGIN_CHAI :type TYPE= ... =#+END_CHAI=，保留原始换行和段落
+- 自由评论块：=#+BEGIN_CHAI_COMMENT= ... =#+END_CHAI_COMMENT=
+
+连续文本仍使用 Org link 作为持久化标记，显示时使用配置的 Chai face；跨行文本使用
+special block，正文沿用 Org 的 `org-quote` 样式，block header 保留 `:type TYPE` 作为可见的
+类型标记。两种形式都会被收集器统一识别。
+
+* 高亮系统
+
+Chai 提供 12 种语义化高亮类型。每种类型都对应一个 face，因此高亮会直接显示在
+buffer 中。face 同时适配浅色/深色主题，你也可以自定义或新增类型。
+
+在启用 Chai 的 Org buffer 中任意位置右键，所有 Chai 操作都收在唯一的 *Chai* 子菜单里，
+不会占满整个右键菜单。子菜单从上到下依次是：
+
+- 在 chai 链接上右键时：=Change type=（修改类型）、=Edit annotation=（编辑注释）、
+  =Remove highlight=（移除高亮）、=Copy text=（复制高亮文本）
+- =Highlight region...= 为选区选择任意类型；=Highlight TYPE= 快捷项从
+  =chai-highlight-types= 动态生成；=Highlight with note...= 高亮并添加注释
+- =Add comment= 把选区包进 =#+BEGIN_CHAI_COMMENT= 块，无选区时在光标处插入空评论块
+- =Store notes= / =Insert stored notes= 见「收集与插入笔记」
+
+[[file:../pics/chai-context-menu.png]]
+
+[[file:../pics/chai-annotation.png]]
+
+** 内置类型
+
+- 🔴 *important* —— 重要观点
+- 🟢 *idea* —— 灵感/想法
+- 🟠 *question* —— 疑问
+- 🟡 *critical* —— 关键内容
+- 💛 *key* —— 中心思想/主旨句（黄色高亮）
+- 🔴 *core* —— 定义/核心考点（红/橙色高亮）
+- 🟢 *detail* —— 数据/关键细节（绿色下划线）
+- 🔵 *example* —— 案例/辅助证据（蓝色下划线）
+- 🟣 *hard* —— 难点/逻辑转折（紫色波浪线）
+- ⬜ *block* —— 完整观点段落（灰色边框）
+- 🟪 *view* —— 作者观点/个人心得（紫色）
+- ⚫ *outdated* —— 排除/过时信息（删除线）
+
+自定义高亮类型：
+
+#+begin_src elisp
+(setq chai-highlight-types
+      '(("important" . chai-highlight-important)
+        ("idea" . chai-highlight-idea)
+        ("key" . chai-highlight-key)
+        ;; ... 添加自定义类型
+        ("todo" . hl-line)))
+#+end_src
+
+内置 `key` face 在浅色主题下使用更明显的柔和琥珀色背景，避免和编辑区背景混在一起。
+如果需要其它配色，可以直接自定义这个 face，或替换 `chai-highlight-types` 中的对应项。
+
+* 自由评论块
+
+如果有一段想法并不依附于某个具体高亮片段，可以使用 =#+BEGIN_CHAI_COMMENT= 块：
+
+#+begin_example
+#+BEGIN_CHAI_COMMENT
+这是我对上面段落的想法。
+#+END_CHAI_COMMENT
+#+end_example
+
+- =M-x chai-add-comment= 会提示输入评论文本，并插入完整评论块。
+- =M-x chai-insert-comment= 插入空块；若有选中区域，则将其包裹成评论块。
+- 评论块会按原文顺序与高亮一起导出。
+
+* 面板的数据从哪来
+
+面板读的是一张小表，记录每本书的每条高亮和批注在哪里：种类、类型、批注、行号、所在章节和一小段预览。
+这张表随你的操作即时更新：打开书、每次高亮或批注、保存书时都会记录；书在 Emacs 之外被改过，下次用到时
+会重新读这一本。表在两次启动之间保存在 =chai-marks-file= 里，和检索索引一样，删掉只需重新读取。
+
+其他包不用打开书就能查到一本书的高亮：=(chai-marks-book ID)= 返回 =:title=、=:file= 和 =:marks=。
+
+宽度和间距：=chai-context-panel-width=（占框架的比例）、=chai-context-books-height=（书单高度）、
+=chai-context-panel-entry-gap=（两条之间的空隙）。
+
+* 收集与插入笔记
+
+类似 =org-store-link=，只不过收集的是整篇的标记：读完一篇后运行
+=M-x chai-store-notes=（或右键 → /Chai → Store notes/），把高亮与评论存成一份快照，
+不经过 kill ring。范围与复制命令一致：有选区收集选区，=C-u= 收集当前子树，否则收集整篇。
+对同一篇再次整篇收集，会替换之前的快照。
+
+然后到任意 Org 笔记中运行 =M-x chai-insert-stored-notes=（或在目标位置右键 →
+/Chai → Insert stored notes/）。只有一份快照时直接插入；有多份时从列表中选择，最新的排在最前。
+笔记会成为光标所在标题的最后一个子标题（加 =C-u= 则作为同级标题放在其子树之后；在第一个标题之前则作为顶级标题），并套在一个
+以原文 =#+TITLE=（没有时用 Library 文件名中的书名）命名、带回链的标题下：
+
+#+begin_example
+* 关于注意力经济的思考
+我自己的思考……
+** 注意力经济
+:PROPERTIES:
+:SOURCE: [[chai:20240101T120000][注意力经济]]
+:END:
+*** 第一章
+**** [KEY] 原文高亮文本
+:PROPERTIES:
+:SOURCE: [[chai:20240101T120000::42][L42]]
+:END:
+#+end_example
+
+插入后快照即被移除；设置 =chai-stored-notes-keep-after-insertion= 可保留快照以便再次插入。
+快照只保存在当前 Emacs 会话中。
+
+* 导出格式
+
+Chai 区分*输入/存储语法*（阅读时直接写的标记）和*导出语法*（复制到 kill-ring 或在预览 buffer 中展示的内容）。
+
+=M-x chai-export-highlights-copy-org= 将高亮与评论按原文顺序复制为朴素的 Org 条目。高亮 heading 使用可见的 =*[TYPE]= 前缀，自由评论使用 =*[COMMENT]= 前缀，每个条目只在 drawer 中保留一个 =:SOURCE:= 属性。不再添加 TODO 状态、quote block、annotation block 或文档级文件头。
+
+annotation 会作为 drawer 下方的普通文本输出。跨行原文保留在 heading 下方的普通正文中，连续文本直接放在 heading 标题中。
+
+=M-x chai-export-heading= 会把同样的条目放入可编辑的
+=*Chai Heading Export*= buffer。它是没有关联文件的临时 buffer，整理后把需要的部分复制到
+其他笔记中。Chai 不把导出写成文件：高亮和批注留在书里，由上下文面板在旁边显示。
+
+#+begin_example
+* [IMPORTANT] 原文高亮文本
+:PROPERTIES:
+:SOURCE: [[file:/path/to/source.org::25][L25]]
+:END:
+#+end_example
+
+带注释的高亮会把注释作为 drawer 下方的普通文本：
+
+#+begin_example
+* [IDEA] 原文高亮文本
+:PROPERTIES:
+:SOURCE: [[file:/path/to/source.org::25][L25]]
+:END:
+annotation 文本
+#+end_example
+
+自由评论导出为 =*[COMMENT]= headline：
+
+#+begin_example
+* [COMMENT] 自由批注文本
+:PROPERTIES:
+:SOURCE: [[file:/path/to/source.org::120][L120]]
+:END:
+#+end_example
+
+=L25= 链接跳转到源文件中的对应行号。

@@ -1,0 +1,67 @@
+#+TITLE: Chai — 配置
+
+[[file:../README_cn.org][← 返回 README]]
+
+* 依赖
+
+- Emacs 29.1+
+- [[https://pandoc.org/][Pandoc]]（文件转换，导入时使用）
+- Python 3.x + PyMuPDF（PDF 处理，导入时使用）
+- [[https://magit.vc/manual/transient/][transient]]（仅用于 Library 快捷命令菜单）
+
+* 加载 Chai
+
+#+begin_src elisp
+;; 添加到 load-path
+(add-to-list 'load-path "~/path/to/chai/")
+
+;; 加载核心模块
+(require 'chai)               ;; 高亮、评论与导出
+(require 'chai-library)       ;; 知识库管理
+(require 'chai-library-table) ;; 知识库表格界面
+
+;; 可选：全局快捷键
+(global-set-key (kbd "C-c l") #'chai-library-open)
+(global-set-key (kbd "C-c b") #'chai-library-open-book)
+(global-set-key (kbd "C-c i") #'chai-library-import)
+#+end_src
+
+* 目录结构
+
+Chai 默认使用以下目录结构（均在 =~/.emacs.d/chai/= 下）：
+
+#+begin_example
+~/.emacs.d/chai/
+├── library/          ;; 知识库文件（已接管的 .org 文件）
+├── inbox/            ;; 待导入文件
+├── archive/          ;; 导入后原文件归档
+├── index.db          ;; 可丢弃的检索与可选语义索引
+└── marks.eld         ;; 可丢弃的高亮位置表
+#+end_example
+
+可通过以下变量自定义：
+
+| 变量 | 说明 | 默认值 |
+|------+------+--------|
+| =chai-library-directory= | 知识库目录 | =~/.emacs.d/chai/library/= |
+| =chai-library-import-inbox= | 导入收件箱 | =~/.emacs.d/chai/inbox/= |
+| =chai-library-import-archive= | 归档目录 | =~/.emacs.d/chai/archive/= |
+| =chai-stored-notes-keep-after-insertion= | 插入后保留已收集的笔记 | =nil= |
+| =chai-index-file= | 检索索引数据库 | =~/.emacs.d/chai/index.db= |
+| =chai-context-panel-width= | 上下文面板的宽度（占窗口框架的比例，或列数） | =0.4= |
+| =chai-context-books-height= | 面板下方书单的高度（占窗口框架的比例，或行数） | =0.3= |
+| =chai-context-panel-entry-gap= | 面板里两条高亮之间空行的高度（占一行高度的比例），=nil= 表示不留空 | =0.4= |
+| =chai-marks-file= | 每本书的高亮和批注在哪里 | =~/.emacs.d/chai/marks.eld= |
+| =chai-index-preview-chars= | 索引中为展示保存的段落字数 | =240= |
+| =chai-index-chunk-max-chars= | 单个段落的字数上限 | =800= |
+| =chai-index-progress-in-echo-area= | 在 echo area 显示重建进度 | =t= |
+| =chai-index-echo-interval= | 两条进度消息之间的最短间隔（秒） | =1.0= |
+| =chai-index-auto-delay= | 保存后多少秒空闲才重新索引 | =5= |
+
+* macOS OCR 支持（可选）
+
+#+begin_src bash
+pip install pyobjc-framework-Vision Pillow
+#+end_src
+
+⚠️ OCR 功能仅在 macOS 上可用，使用 Apple Vision 框架识别扫描版 PDF。

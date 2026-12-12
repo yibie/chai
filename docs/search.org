@@ -1,0 +1,150 @@
+#+TITLE: Chai — Search and Semantic Recall
+
+[[file:../README.org][← Back to the README]]
+
+* Search
+
+Chai can search every book in the Library at once and jump straight to the
+passage it found. The index is a side-car SQLite database built from your Org
+files; it never modifies them, and deleting it costs nothing but a rebuild.
+
+The search commands need no extra configuration: they are autoloaded by =chai=,
+so they appear in =M-x= as soon as Chai is loaded and pull in the search code
+the first time you run one.
+
+** Building the Index
+
+| Command | Function |
+|---------+----------|
+| =M-x chai-index-rebuild= | Bring the index up to date (only changed books are re-read) |
+| =C-u M-x chai-index-rebuild= | Force a full rebuild |
+| =M-x chai-index-update-file= | Re-index just the book in the current buffer |
+| =M-x chai-index-status= | Report how many books and passages are indexed |
+| =M-x chai-index-reset= | Delete the index entirely |
+| =M-x chai-index-stop= | Stop a rebuild that is running |
+| =M-x chai-index-auto-mode= | Re-index a book shortly after you save it |
+
+Run interactively, a rebuild happens in a **separate Emacs process**, so your
+editing session is never blocked — not even briefly. Progress appears in the
+echo area and in the mode line, and you can search the index while it is still
+being built: every
+book is committed as it finishes. Stopping is safe for the same reason; the
+next rebuild resumes from where it stopped.
+
+Rebuilds are incremental. A book whose content has not changed is skipped by
+content hash, so only the first pass is expensive. With =chai-index-auto-mode=
+on, a book you save is re-indexed a few idle seconds later, so the index keeps
+up with your reading without you asking it to.
+
+From the Library table, =f= searches every book and =F= searches only the book
+at point.
+
+Measured on a real library of 2788 books totalling 790 MB of Org text: the
+first full pass takes about three minutes, a later pass with nothing changed
+about 15 seconds, and the index occupies roughly 1.3 GB. Searching while that
+rebuild runs stays at about a millisecond. The index lives in a single file you
+can delete at any time.
+
+** Searching
+
+#+begin_src elisp
+M-x chai-search             ;; search every book
+M-x chai-search-highlights  ;; search only passages you have annotated
+#+end_src
+
+In the =*Chai Search*= buffer:
+
+| Key | Action |
+|-----+--------|
+| =RET= / =mouse-1= | Open the passage in this window |
+| =o= | Open the passage in another window |
+| =n= / =p= | Next / previous hit |
+| =g= | Run the last query again |
+| =q= | Close the results |
+
+Each hit carries the exact buffer position of the passage, so opening it lands
+on the text rather than at the top of the file. The index stores only the first
+=chai-index-preview-chars= of a passage — that is what the results buffer shows,
+and storing every passage in full was over half the index. =chai-search-passage-text=
+reads a passage back in full from its source file, which also means it reflects
+the file as it reads now rather than when it was indexed. Hits are labelled with the full
+path of headings enclosing them — =第五章 分布式系统 › 第三节 共识协议 › Raft= —
+so you can tell where in a long book the passage sits. Only the heading directly
+above a passage is searchable: indexing the whole path would make any query
+matching a chapter title return every passage in that chapter.
+
+** Chinese Search
+
+Chai indexes Chinese as overlapping two-character units rather than whole runs,
+so a query for =共识算法= reaches a book that only ever wrote =分布式共识=. No
+external segmenter is needed. English and Chinese can be mixed freely in the
+same query and the same book.
+
+** Annotations Rank Higher
+
+A passage you have highlighted or commented on is recalled twice: once as
+ordinary text, and once as annotated text. The two rankings are combined with
+Reciprocal Rank Fusion, so the passages you judged important surface above
+equally relevant passages you never marked.
+
+** Filtering
+
+=chai-search= accepts an optional plist that narrows the search:
+
+#+begin_src elisp
+(chai-search "共识" '(:status done))           ;; only books marked done
+(chai-search "共识" '(:keyword "distsys"))     ;; only books with this keyword
+(chai-search "共识" '(:highlighted t))         ;; only annotated passages
+(chai-search "共识" '(:type "important"))      ;; only IMPORTANT highlights
+#+end_src
+
+* Semantic Recall (optional)
+
+Lexical search finds passages that contain your words. Semantic recall also
+finds passages that mean what you asked, in words you did not use — asking why
+people procrastinate reaches a chapter on the subject that never repeats the
+question's phrasing.
+
+It is entirely optional: without it Chai searches exactly as it does now.
+
+** Setting it up
+
+1. Install [[https://github.com/asg017/sqlite-vec][sqlite-vec]] and put the loadable extension at
+   =~/.emacs.d/chai/vec0.dylib= (=.so= on Linux, =.dll= on Windows), or set
+   =chai-vector-extension=. The file must keep the name =vec0=: Emacs loads
+   SQLite extensions only from a fixed allowlist of names.
+2. Pull the embedding model: =ollama pull bge-m3=.
+3. Run =M-x chai-vector-build=.
+
+#+begin_src elisp
+M-x chai-vector-build   ;; embed the Library's sections (long; resumable)
+M-x chai-vector-status  ;; how much of the Library is embedded
+M-x chai-vector-stop    ;; stop an embedding run
+M-x chai-search-semantic ;; one search using semantic recall as well
+#+end_src
+
+Like indexing, the build runs in a separate Emacs and can be stopped and
+resumed. Measured on a library of 2788 books: about four hours once, and
+roughly 90 MB added to the index.
+
+** What it embeds, and why
+
+Sections, not passages. Embedding every passage costs thirteen hours and adds
+0.6 s to every query, because the vector search scans linearly; embedding
+sections costs four hours and a fraction of that. Nothing is lost: the searches
+semantic recall wins are chapter-topic matches, which is what a section is.
+
+Vectors are stored quantised to =int8=, which keeps 98-100% of the ranking at a
+quarter of the size.
+
+** Where it is used
+
+=chai-ask= uses semantic recall whenever it is available, because the extra
+tenth of a second disappears next to the model's own latency. Ordinary
+=chai-search= does not, so it stays at about a millisecond; =chai-search-semantic=
+turns it on for one search, and =chai-search-semantic= as a variable turns it on
+for good.
+
+The semantic channel only ever *adds* candidates. A vector search returns its
+nearest neighbours whatever you ask, so it can never report that nothing
+matched — that judgement stays with the lexical channel.

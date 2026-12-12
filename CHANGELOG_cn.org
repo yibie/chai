@@ -1,0 +1,88 @@
+#+TITLE: Chai 更新日志
+
+* Unreleased
+
+- 面板里折成多行的高亮，续行对齐在文字下方，并按词折行（中文也一样）。
+
+* v3.0.0 (2026-12)
+
+- *ID 不再重复。* 生成新 ID 时，如果这一秒已被某本书占用，就顺延到下一个空闲的秒。以前同一秒内
+  导入的一批书共用一个 ID，=chai:= 链接打开哪本全凭顺序。没有 ID 前缀的文件如果带着别的书的
+  =:ID:=，收编时会换一个新的。
+- *长标题放得下。* 生成的文件名超过 250 字节时截短标题；以前这样的文件每次扫描都改名失败。
+- =M-x chai-show-book-marks= 只列出有高亮或批注的书；高亮按章节标题排列，面板下方的书单可以点选切换；两条高亮之间留一小段空（=chai-context-panel-entry-gap=）。
+- *高亮和批注留在书里。* =chai-marks.el= 记录每本书的高亮和批注在哪里，上下文面板可以
+  跳回原处：=RET= 或鼠标点击跳到条目，=n= / =p= 在条目之间移动。
+- *不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
+  =chai-export-preview-directory= 和 =chai-export-heading-file=。复制到剪贴板、临时
+  heading buffer 和 stored notes 保留。
+- 所有面向用户的提示改为英文，包括 =chai-ask= 回答界面、引用标签和默认的模型指令
+  （回答语言仍跟随提问语言）。
+
+* v2.1.0 (2026-09)
+
+- 新增 =chai-store-notes= / =chai-insert-stored-notes=：读完后收集整篇标记，
+  到任意 Org 标题下插入，不经过 kill ring；两者也出现在右键菜单中。
+- 右键菜单中的所有 Chai 操作归拢到一个 *Chai* 子菜单。
+- Org 复制、heading buffer、preview 与直接保存会保留相关原文标题层级；选区与子树导出
+  会补齐祖先标题，但不会带入无关笔记
+- Library 表格可直接检索：=f= 搜全库，=F= 只搜光标所在的书
+- 新增 =chai-index-auto-mode=，保存书籍后在空闲时增量刷新该书索引
+- 加载 =chai= 后，superchat 出现时会可靠地接好可选集成；=/chai= 和对话级 cowork
+  仍需用户明确开启
+
+- 新增 =chai-ask=：基于知识库的流式回答，引用经过校验且可跳回原文段落
+- 新增 =chai-context.el=：编号段落与引用校验，任何聊天客户端都能用的接缝；
+  =chai-superchat.el= 据此把 Chai 接进 superchat
+- 新增可选的语义召回（=chai-vector-build=），作为第三路融合通道按语义而非字面查找
+- 两者都依赖本地模型服务，数据不出本机
+
+- 新增跨库检索：=chai-search= 与 =chai-search-highlights= 可跨所有条目查找段落
+  并跳转到精确位置
+- 新增 =chai-index.el= 旁路 SQLite 索引，按内容哈希增量重建
+- 中文检索无需外部分词器，通过相邻双字索引实现
+- 重建在独立 Emacs 进程中进行，可随时停止并从中断处恢复
+- 检索结果显示段落所在的完整标题路径
+- 高亮与评论过的段落通过双通道召回 + Reciprocal Rank Fusion 排在未标注段落之前
+
+* v2.0.0 (2026-06)
+
+- *工作流重新设计*：Chai 不再把原文分叉到独立工作台加工。现在直接在普通 Org 文件中
+  阅读，用标准 Org link（=[[chai:TYPE][TEXT]]=）标记高亮，用标准 Org block
+  （=#+BEGIN_CHAI_COMMENT=）写批注，只在需要时把高亮和批注收集导出。
+- *移除 Refinery*：移除中间工作台和笔记保存流程，Chai 聚焦于知识库管理与高亮导出。
+- *朴素 heading 导出*：Org 导出改为按原文顺序的 =*[TYPE]= / =*[COMMENT]= heading，
+  每个条目只有一个 =:SOURCE:= drawer。注释使用普通文本，不再添加 TODO 状态、quote block
+  或文档级文件头。
+- *导出预览*：新增 =M-x chai-export-preview= 打开可编辑预览 buffer，以及
+  =M-x chai-export-preview-save= 直接写出预览文件。
+- *临时笔记 buffer*：=M-x chai-export-heading= 打开同样的朴素 heading 导出；默认保持临时
+  buffer，也可以通过 =chai-export-heading-file= 设置固定路径，再用 =C-x C-s= 保存。
+- *高亮对比度*：暗色主题下的 Chai face 现在显式使用浅色前景，避免继承不可读或发黑的文字颜色。
+- *导出结果*：生成的 buffer/文件只包含收集后的 Org 条目，可以直接作为普通笔记继续编辑或保存，
+  不再由 Chai 添加文档级元数据。
+- *Library 快捷菜单*：=?= 在 Library 表格中打开 transient 快捷命令菜单。
+- *移除 tp.el*：Library 表格不再依赖 tp.el，状态/评分变更后刷新标准
+  tabulated-list 显示。
+- *保留批量重命名*：将重复的自动重命名逻辑合并为单一核心函数，供交互式导入和
+  批量脚本共用。
+- *README 重写*：README.org 与 README_cn.org 围绕当前的 Library + 高亮/评论 + 导出预览
+  工作流重写。
+- *浏览器插件*：README 推荐 [[https://github.com/yibie/Copy-as-org-mode-chrome][Copy as Org Mode]] 插件，用于导入带元信息的网页。
+
+* v1.1.0 (2026-02)
+
+- *Library*：新增 =k= 快捷键，用于为书目设置关键词；关键词编码到文件名
+  （===kw1_kw2= 段），可通过 =/= 过滤搜索
+- *Library*：修复关键词列在更改后不刷新的显示问题
+- *Library*：打开时自动全屏（=delete-other-windows=）
+- *注释*：包含 chai 链接的任意 org 文件打开时自动渲染注释 overlay，
+  无需手动启用 =chai-mode=
+
+* v1.0.0 (2025-01)
+
+- 初始版本发布
+- Library 知识库管理
+- 高亮与链接系统（12 种语义化类型）
+- 上下文面板（按类型分组显示高亮）
+- macOS OCR 支持

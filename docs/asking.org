@@ -1,0 +1,97 @@
+#+TITLE: Chai — Asking with Citations
+
+[[file:../README.org][← Back to the README]]
+
+* Asking
+
+Chai finds the passages; something else writes the answer. Both paths below
+share the same citation contract: passages are numbered, the markers a model
+writes are validated against what it was actually given, and a valid marker
+jumps to the exact place in the book.
+
+** With a chat client (recommended)
+
+If you already run a chat client in Emacs, let it do the answering and let Chai
+do the finding. =chai-superchat.el= wires Chai into
+[[https://github.com/yibie/superchat][superchat]]: every turn is searched against your books, what is found is
+attached to the prompt as numbered passages, and the citations in the reply
+become jumps into the source.
+
+Nothing to configure: loading =chai= arranges for the integration to come up
+with superchat, and it stays unloaded until superchat is there.
+=M-x chai-superchat-mode= toggles it.
+
+*** When does superchat read the Library?
+
+Never, until you say so. superchat is a general chat client — a question about
+a git diff should not get chapters of a book stapled to it — so there are two
+deliberate ways in:
+
+#+begin_src text
+/chai 共识算法是什么           ;; this question only
+#+end_src
+
+#+begin_src elisp
+M-x chai-superchat-cowork      ;; this conversation, from here on
+C-u M-x chai-superchat-cowork  ;; stop reading it here
+#+end_src
+
+=/chai= consults the books for that turn and leaves the conversation otherwise
+as it was; the answer stays in the conversation, so you can follow up on it
+like any other. =chai-superchat-cowork= marks the whole conversation, and the
+mark follows the conversation rather than whichever buffer you are in.
+
+Set =chai-superchat-scope= to =always= if you use superchat mostly for reading
+and want every turn searched. To ask without superchat at all, use =chai-ask=.
+
+The division is by what each side knows. Choosing a model, streaming, sessions,
+memory and tools are superchat's, and it does all of them better than a reading
+tool would — =@claude-sonnet= mid-conversation, several providers, MCP tools.
+Knowing that =[3]= means a particular character position in a particular Org
+file, under a particular chapter, is Chai's, and superchat has no way to know
+it. The integration is thin on purpose: passages go one way, citations the
+other.
+
+The same seam works for any client. =chai-context-for= returns numbered
+passages for a question, =chai-context-render= formats them, =chai-context-citations=
+validates the markers a model wrote, and =chai-context-linkify= turns them into
+jumps. Wiring a different client is a handful of lines.
+
+** Standalone
+
+=chai-ask= answers a question without any chat client, talking to one local
+server over curl and rendering the answer in a buffer of its own.
+
+#+begin_src elisp
+M-x chai-ask        ;; ask a question
+M-x chai-ask-again  ;; ask the last one again
+#+end_src
+
+In the =*Chai Answer*= buffer, =RET= on a citation opens that passage; =n= and
+=p= move between citations.
+
+Answers stream in as they are written. The model is asked not to reason at
+length first: a reasoning model spends the whole answer budget thinking before
+writing a word, and the passages are already in front of it.
+
+Three rules keep an answer honest:
+
+- **Citations are validated, not trusted.** The model is handed passages
+  numbered =[1]..[N]=; any marker outside that range is dropped rather than
+  shown. A model that cites =[9]= when given five passages invented the source.
+- **The context is budgeted before it is sent.** Overflowing the model's window
+  does not fail loudly — the runtime drops tokens from the front, which is
+  where the instructions live. Passages are added while they fit and the
+  surplus is left out.
+- **Nothing retrieved means no answer.** Chai says so rather than letting the
+  model answer from its own memory.
+
+Requires a local model server (Ollama by default) and =curl=.
+
+| Variable | Description | Default |
+|----------+-------------+---------|
+| =chai-ask-model= | Model that writes answers | =qwen3.5:9b= |
+| =chai-ask-endpoint= | Server address | =http://localhost:11434= |
+| =chai-ask-passages= | Greatest number of passages used | =8= |
+| =chai-ask-context-tokens= | Token budget for those passages | =4000= |
+| =chai-ask-think= | Let the model reason at length first | =nil= |

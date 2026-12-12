@@ -1,0 +1,67 @@
+#+TITLE: Chai — Configuration
+
+[[file:../README.org][← Back to the README]]
+
+* Dependencies
+
+- Emacs 29.1+
+- [[https://pandoc.org/][Pandoc]] (file conversion, used by import)
+- Python 3.x + PyMuPDF (PDF processing, used by import)
+- [[https://magit.vc/manual/transient/][transient]] (Library quick-command menu only)
+
+* Loading Chai
+
+#+begin_src elisp
+;; Add to load-path
+(add-to-list 'load-path "~/path/to/chai/")
+
+;; Load core modules
+(require 'chai)               ;; Highlights, comments, and export
+(require 'chai-library)       ;; Library management
+(require 'chai-library-table) ;; Library table interface
+
+;; Optional: Global keybindings
+(global-set-key (kbd "C-c l") #'chai-library-open)
+(global-set-key (kbd "C-c b") #'chai-library-open-book)
+(global-set-key (kbd "C-c i") #'chai-library-import)
+#+end_src
+
+* Directories
+
+Chai uses the following default directory structure (under =~/.emacs.d/chai/=):
+
+#+begin_example
+~/.emacs.d/chai/
+├── library/          ;; Library files (managed .org files)
+├── inbox/            ;; Import inbox
+├── archive/          ;; Archived source files after import
+├── index.db          ;; Disposable search and optional semantic index
+└── marks.eld         ;; Disposable table of where each book's marks are
+#+end_example
+
+Customize via these variables:
+
+| Variable | Description | Default |
+|----------+-------------+---------|
+| =chai-library-directory= | Library directory | =~/.emacs.d/chai/library/= |
+| =chai-library-import-inbox= | Import inbox | =~/.emacs.d/chai/inbox/= |
+| =chai-library-import-archive= | Archive directory | =~/.emacs.d/chai/archive/= |
+| =chai-stored-notes-keep-after-insertion= | Keep stored notes after inserting them | =nil= |
+| =chai-index-file= | Search index database | =~/.emacs.d/chai/index.db= |
+| =chai-context-panel-width= | Width of the context panel (fraction of the frame, or columns) | =0.4= |
+| =chai-context-books-height= | Height of the list of marked books below the panel (fraction of the frame, or lines) | =0.3= |
+| =chai-context-panel-entry-gap= | Height of the blank line between two panel entries, as a share of a line; =nil= for none | =0.4= |
+| =chai-marks-file= | Where each book's highlights and comments are | =~/.emacs.d/chai/marks.eld= |
+| =chai-index-preview-chars= | Passage text stored for display | =240= |
+| =chai-index-chunk-max-chars= | Upper bound on a passage | =800= |
+| =chai-index-progress-in-echo-area= | Report rebuild progress in the echo area | =t= |
+| =chai-index-echo-interval= | Seconds between progress messages | =1.0= |
+| =chai-index-auto-delay= | Idle seconds before a saved book is re-indexed | =5= |
+
+* macOS OCR Support (Optional)
+
+#+begin_src bash
+pip install pyobjc-framework-Vision Pillow
+#+end_src
+
+⚠️ OCR features are only available on macOS, using Apple Vision framework for scanned PDFs.

@@ -1,0 +1,187 @@
+#+TITLE: Chai — Highlights, Comments and Notes
+
+[[file:../README.org][← Back to the README]]
+
+* Storage Syntax
+
+While reading an Org file, Chai chooses the highlight storage form from whether
+the selected region contains a literal newline:
+
+- Single-line text: =[[chai:TYPE][TEXT]]=; with an annotation use
+  =[[chai:TYPE:NOTE][TEXT]]=
+- Multiline text: =#+BEGIN_CHAI :type TYPE= ... =#+END_CHAI=, preserving the
+  original line and paragraph structure
+- Free-standing comment: =#+BEGIN_CHAI_COMMENT= ... =#+END_CHAI_COMMENT=
+
+Single-line text keeps the Org link as its persistent marker and is displayed
+with the configured Chai face. Multiline selections use a special block whose
+contents use Org's `org-quote` style; the block header keeps `:type TYPE` as the
+visible semantic marker. Both forms are collected through the same Chai
+highlight model.
+
+* Highlighting System
+
+Chai provides 12 semantic highlight types. Each type is rendered with a face, so
+highlights are visible directly in the buffer. Faces work in both light and dark
+themes, and you can customize them or add your own types.
+
+Right-click anywhere in a Chai-enabled Org buffer and open the single *Chai*
+submenu; Chai adds nothing else to the context menu. From top to bottom it
+holds:
+
+- On a chai link: *Change type*, *Edit annotation*, *Remove highlight*,
+  *Copy text*
+- *Highlight region...* — choose any highlight type for the active region
+- *Highlight TYPE* — quick entries generated from =chai-highlight-types=
+- *Highlight with note...* — highlight the region and attach a note (annotation)
+- *Add comment* — wrap the region in a =#+BEGIN_CHAI_COMMENT= block, or insert
+  an empty comment block at point when no region is active
+- *Store notes* / *Insert stored notes* — see [[*Store and Insert Notes][Store and Insert Notes]]
+
+[[file:../pics/chai-context-menu.png]]
+
+[[file:../pics/chai-annotation.png]]
+
+** Built-in Types
+
+- 🔴 *important* — Important viewpoint
+- 🟢 *idea* — Inspiration/thought
+- 🟠 *question* — Question
+- 🟡 *critical* — Critical content
+- 💛 *key* — Central idea/main point (yellow)
+- 🔴 *core* — Definition/core concept (red/orange)
+- 🟢 *detail* — Data/key details (green, underline)
+- 🔵 *example* — Cases/supporting evidence (blue, underline)
+- 🟣 *hard* — Difficulty/logical turn (purple, wavy)
+- ⬜ *block* — Complete viewpoint paragraph (grey, border)
+- 🟪 *view* — Author's opinion/personal insight (purple)
+- ⚫ *outdated* — Excluded/outdated info (strikethrough)
+
+Customize highlight types:
+
+#+begin_src elisp
+(setq chai-highlight-types
+      '(("important" . chai-highlight-important)
+        ("idea" . chai-highlight-idea)
+        ("key" . chai-highlight-key)
+        ;; ... add custom types
+        ("todo" . hl-line)))
+#+end_src
+
+The built-in light `key` face uses a more visible soft amber background so it
+does not disappear into a light editing background. Customize the face or
+replace its entry in `chai-highlight-types` when you prefer another palette.
+
+* Free-Standing Comments
+
+Use =#+BEGIN_CHAI_COMMENT= blocks for notes that are not attached to a specific
+highlighted fragment:
+
+#+begin_example
+#+BEGIN_CHAI_COMMENT
+This is my own thought about the section above.
+#+END_CHAI_COMMENT
+#+end_example
+
+- =M-x chai-add-comment= prompts for comment text and inserts a complete block.
+- =M-x chai-insert-comment= inserts an empty block, or wraps the active region.
+- Comments are collected and exported together with highlights in source order.
+
+* Where the panel's data comes from
+
+The panel reads a small table of where each book's marks are: kind, type,
+note, line, the outline they sit under, and a short preview. The table follows
+your work as it happens. Opening a book, every highlight and comment command,
+and saving a book record it; a book changed outside Emacs is read again when it
+is next asked for. It is kept in =chai-marks-file= between sessions and, like
+the search index, costs only a re-read if deleted.
+
+Another package can ask for a book's marks without opening the book:
+=(chai-marks-book ID)= returns its =:title=, =:file= and =:marks=.
+
+Size and spacing: =chai-context-panel-width= (share of the frame),
+=chai-context-books-height= (height of the book list) and
+=chai-context-panel-entry-gap= (space between two entries).
+
+* Store and Insert Notes
+
+Like =org-store-link= for a whole reading session: when you finish a document,
+run =M-x chai-store-notes= (or right-click → /Chai → Store notes/). It snapshots
+the highlights and comments without touching the kill ring. Scope follows the
+copy commands: active region, =C-u= for the current subtree, otherwise the
+whole buffer. Storing the whole buffer again replaces the earlier snapshot of
+the same document.
+
+Then go to any Org note and run =M-x chai-insert-stored-notes= (or right-click
+→ /Chai → Insert stored notes/ at the spot). With one stored snapshot it is
+inserted immediately; with several you pick one, newest first. The notes land
+as the last child of the heading at point (with =C-u=, as a sibling after
+its subtree; before the first heading, as a top-level heading), wrapped in a heading named after the document's
+=#+TITLE= (or the title in its Library file name) with a link back to the source:
+
+#+begin_example
+* My notes on attention
+my own thoughts...
+** The Attention Economy
+:PROPERTIES:
+:SOURCE: [[chai:20240101T120000][The Attention Economy]]
+:END:
+*** Chapter 1
+**** [KEY] highlighted text
+:PROPERTIES:
+:SOURCE: [[chai:20240101T120000::42][L42]]
+:END:
+#+end_example
+
+The snapshot is removed once inserted; set
+=chai-stored-notes-keep-after-insertion= to keep it for further insertions.
+Stored notes live only in the current Emacs session.
+
+* Export Format
+
+Chai distinguishes between *storage syntax* (what you type while reading) and
+*export syntax* (what is copied to the kill ring or shown in the heading
+buffer). No export is written to a file: the marks stay in the book, and the
+context panel shows them beside it.
+
+=M-x chai-export-highlights-copy-org= copies highlights and comments as
+source-ordered plain Org entries. A highlight heading starts with a visible
+=*[TYPE]= prefix, a free-standing comment starts with =*[COMMENT]=, and each
+entry owns exactly one =:SOURCE:= property in its drawer. No TODO keywords,
+quote blocks, annotation blocks, or document-level export header are added.
+
+Annotations are emitted as plain text below the drawer. Multiline source text
+is kept as plain body text below the heading; single-line source text stays in
+the heading itself.
+
+=M-x chai-export-heading= opens the same entries in an editable
+=*Chai Heading Export*= buffer. It is a temporary buffer with no file, so you
+can reorganize it and copy what you need into another note.
+
+#+begin_example
+* [IMPORTANT] highlighted text
+:PROPERTIES:
+:SOURCE: [[file:/path/to/source.org::25][L25]]
+:END:
+#+end_example
+
+Annotated highlights keep the note as plain text under the drawer:
+
+#+begin_example
+* [IDEA] highlighted text
+:PROPERTIES:
+:SOURCE: [[file:/path/to/source.org::25][L25]]
+:END:
+annotation text
+#+end_example
+
+Free-standing comments export as =*[COMMENT]= headlines:
+
+#+begin_example
+* [COMMENT] free-standing comment text
+:PROPERTIES:
+:SOURCE: [[file:/path/to/source.org::120][L120]]
+:END:
+#+end_example
+
+The =L25= link jumps to the source line in the original file.

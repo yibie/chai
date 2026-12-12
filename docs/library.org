@@ -1,0 +1,89 @@
+#+TITLE: Chai — The Library
+
+[[file:../README.org][← Back to the README]]
+
+* Importing Files
+
+If you start with PDF/Markdown/EPUB/HTML, use one of the import paths to convert
+them into Org and move them into the library:
+
+- =M-x chai-library-import= — Batch import all files from the inbox
+- =C-u M-x chai-library-import= — Import a single specified file
+- =M-x chai-library-auto-rename-all= — Rename/adopt all unmanaged =.org= files already in the library directory
+
+** For Web Pages: Copy as Org Mode Chrome Extension
+
+For web articles, use the [[https://github.com/yibie/Copy-as-org-mode-chrome][Copy as Org Mode]] browser extension. It supports
+[[https://github.com/alexkreidler/Defuddle][defuddle]], so copied pages include author, title, and other metadata already
+formatted as Org. Paste the result directly into =chai-library-directory=; Chai
+will adopt it with the metadata intact, no manual filename editing required.
+
+From the terminal:
+
+#+begin_src bash
+# Batch import
+python convert-to-org.py \
+  --temp ~/.emacs.d/chai/inbox/ \
+  --reference ~/.emacs.d/chai/library/ \
+  --archive ~/.emacs.d/chai/archive/
+
+# Single file import
+python convert-to-org.py \
+  --file ~/Downloads/paper.pdf \
+  --reference ~/.emacs.d/chai/library/
+#+end_src
+
+** Supported Formats
+
+- PDF (supports scanned PDF OCR, macOS only)
+- Markdown
+- EPUB
+- HTML
+
+* Opening a Book Directly
+
+Run =M-x chai-library-open-book= to show the Library's filenames directly in
+the minibuffer. Type to filter, press =RET=, and Chai opens the selected Org
+file without opening the Library table first. The command only lists =.org=
+filenames; it does not parse book contents or metadata before selection.
+
+* File Naming Convention
+
+Imported files use structured naming:
+
+#+begin_example
+ID__Author__Title==keyword1_keyword2--status-rating.org
+#+end_example
+
+Delimiter meanings:
+- =__= — Metadata separator (ID, author, title)
+- ==== — Keyword separator
+- =--= — Status and rating
+
+You can also run the batch rename script from the terminal:
+
+#+begin_src bash
+emacs --batch -L . -l chai-library.el -l chai-library-batch-rename.el \
+      --eval '(chai-library-batch-rename)'
+#+end_src
+
+* The Library Table
+
+The =?= key opens a *transient* quick-command menu — it is a shortcut palette, not a
+persistent operating panel. Use it to run a single command and return to the table.
+
+Refresh (=g=) preserves the current book/selection position when possible.
+
+Evil is automatically disabled in =chai-library-mode= so that the plain keymap above
+is not shadowed by Evil bindings.
+
+Customize Library keys with =chai-library-keybindings=. If you change it after
+loading Chai, run =M-x chai-library-apply-keybindings=.
+
+#+begin_src elisp
+(setq chai-library-keybindings
+      '(("RET" . chai-library-open-book-at-point)
+        ("R"   . chai-library-refresh)
+        ("K"   . chai-library-set-keywords)))
+(chai-library-apply-keybindings)
+#+end_src

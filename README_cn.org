@@ -1,811 +1,135 @@
-#+TITLE: Chai (拆) - 阅读、高亮与导出
+#+TITLE: Chai (拆) - 读、标、找
 #+AUTHOR: Yibie
 #+EMAIL: yibie@outlook.com
-#+DATE: 2025-01
 
-* Chai (拆)
+[[file:README.org][English]]
 
-"拆"——将复杂的知识拆解、消化、重组为自己的理解。
+「拆」，把一样东西拆开，直到弄懂它。
 
-Chai 是一个本地优先的 Emacs 阅读工作流：把一个 Org 书库变成可以标记、检索和提问的
-知识库。你仍在普通 Org 文件中阅读和批注；导出笔记时保留它所在的章、节结构；需要回看时
-跨整个 Library 检索；需要综合时让本地模型回答，并从引用跳回原文的精确段落。
+Chai 把一个装满 Org 文件的目录变成你的书库。读的时候标出要紧的句子，之后不用打开书就能翻看这些
+标记；可以一次搜遍所有的书，也可以提问，回答里的引用能跳回原文。
 
-早期 Chai 包含一个更重的 Refinery 流程：把原文内容分叉到独立工作台，在那里改写、压缩、
-再保存为笔记。现在的设计更轻：
-
-- 源文件仍然是普通的 =.org= 文件。
-- 高亮是标准 Org link：=[[chai:TYPE][TEXT]]=。
-- 批注是标准 Org special block：=#+BEGIN_CHAI_COMMENT ... #+END_CHAI_COMMENT=。
-- 导出结果是普通 Org headline 加 properties drawer。
-- 保存、复制、编辑都走 Org/Emacs 原生机制。
-
-即使不加载 Chai，这些文件依然是可读、可编辑的普通 Org 文档；加载 Chai 后，同一套语法会
-获得语义化 face、鼠标命令、注释 overlay、上下文面板和一键导出。
-
-现在的工作流由五个相连的部分组成：
-
-1. *Library（知识库）* —— 用普通 Org 文件管理阅读材料
-2. *高亮与评论* —— 在原文所在位置标记重要片段
-3. *保留上下文的导出* —— 笔记继续位于原来的章、节标题之下
-4. *全库检索* —— 跨整个 Library 查找段落，并跳到原文精确位置
-5. *带依据的回答* —— 让本地模型综合段落，并校验每一个引用
-
-#+begin_quote
-📖 阅读 → 🔖 标记 → 🔎 找回 → 💬 带引用提问 → ✍️ 带章节上下文导出
-#+end_quote
-
-** v3.0.0 新特性
-
-- *高亮留在书里，不开书也能翻。* 高亮和批注仍然写在 Org 正文里，=chai-marks.el= 只记
-  它们在哪里。在书库表格里对着一本书按 =h=，或运行 =M-x chai-show-book-marks=：这本书
-  的高亮在侧边面板里按章节标题排列，书本身不用打开。面板下方列出所有有高亮的书，点一本
-  就切换。=RET= 或点击一条高亮，打开书并跳到那里。
-- *跟着书读的面板也能跳回原处。* =M-x chai-context-panel-toggle= 按类型列出这本书的高亮，
-  =RET= 或点击跳到那一条，=n= / =p= 上下移动。
-- *每本书有自己的 ID。* 以前同一秒内导入的一批书共用一个 ID，=chai:= 链接打开哪本全凭
-  顺序。新 ID 会跳过已被占用的秒；标题过长也不会再让文件改名失败。
-- *不兼容：不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
-  =chai-export-preview-directory= 和 =chai-export-heading-file=，请从配置中去掉它们。
-  复制到剪贴板、=chai-export-heading= 的临时 buffer 和 stored notes 保留。
+书始终是普通的 Org 文件。一条高亮就是一个普通的 Org 链接 =[[chai:key][一段文字]]=，没有 Chai，
+文件照样能读能改。
 
 [[file:pics/chai-marks-browse.png]]
-
-已有书库升级后，请运行一次 =M-x chai-index-rebuild=，让搜索索引用上每本书现在的文件名。
-
-** 演示
-
-[[file:pics/demo.gif]]
 
 * 安装
 
-** 依赖
-
-- Emacs 29.1+
-- [[https://pandoc.org/][Pandoc]]（文件转换，导入时使用）
-- Python 3.x + PyMuPDF（PDF 处理，导入时使用）
-- [[https://magit.vc/manual/transient/][transient]]（仅用于 Library 快捷命令菜单）
-
-*** macOS OCR 支持（可选）
-
-#+begin_src bash
-pip install pyobjc-framework-Vision Pillow
-#+end_src
-
-⚠️ OCR 功能仅在 macOS 上可用，使用 Apple Vision 框架识别扫描版 PDF。
-
-** 配置
+需要 Emacs 29.1 或更高版本。
 
 #+begin_src elisp
-;; 添加到 load-path
 (add-to-list 'load-path "~/path/to/chai/")
+(require 'chai)
+(require 'chai-library)
+(require 'chai-library-table)
 
-;; 加载核心模块
-(require 'chai)               ;; 高亮、评论与导出
-(require 'chai-library)       ;; 知识库管理
-(require 'chai-library-table) ;; 知识库表格界面
+(setq chai-library-directory "~/Documents/books/")   ; 你的 Org 书放在哪里
 
-;; 可选：全局快捷键
 (global-set-key (kbd "C-c l") #'chai-library-open)
-(global-set-key (kbd "C-c b") #'chai-library-open-book)
-(global-set-key (kbd "C-c i") #'chai-library-import)
 #+end_src
 
-** 目录结构
+导入 PDF、EPUB、Markdown、HTML 还需要 [[https://pandoc.org/][Pandoc]] 和装了 PyMuPDF 的 Python。所有目录和设置见
+[[file:docs/configuration_cn.org][配置]]。
 
-Chai 默认使用以下目录结构（均在 =~/.emacs.d/chai/= 下）：
+* 快速上手
 
-#+begin_example
-~/.emacs.d/chai/
-├── library/          ;; 知识库文件（已接管的 .org 文件）
-├── inbox/            ;; 待导入文件
-├── archive/          ;; 导入后原文件归档
-├── index.db          ;; 可丢弃的检索与可选语义索引
-└── marks.eld         ;; 可丢弃的高亮位置表
-#+end_example
+1. *放书进来。* 把 =.org= 文件放进 =chai-library-directory=，打开书库时 Chai 会自动收进来。其他
+   格式用 =M-x chai-library-import= 转换。
+2. *打开一本。* =M-x chai-library-open= 打开书库，=RET= 打开书。
+3. *边读边标。* 选中文字后运行 =M-x chai-highlight-region=，或者右键用 *Chai* 菜单。
+4. *回头翻看。* 在书库里对着一本书按 =h=，看它的高亮。
+5. *搜索。* 先运行一次 =M-x chai-index-rebuild=，再用 =M-x chai-search=。
 
-可通过以下变量自定义：
+* 书库
 
-| 变量 | 说明 | 默认值 |
-|------+------+--------|
-| =chai-library-directory= | 知识库目录 | =~/.emacs.d/chai/library/= |
-| =chai-library-import-inbox= | 导入收件箱 | =~/.emacs.d/chai/inbox/= |
-| =chai-library-import-archive= | 归档目录 | =~/.emacs.d/chai/archive/= |
-| =chai-stored-notes-keep-after-insertion= | 插入后保留已收集的笔记 | =nil= |
-| =chai-index-file= | 检索索引数据库 | =~/.emacs.d/chai/index.db= |
-| =chai-context-panel-width= | 上下文面板的宽度（占窗口框架的比例，或列数） | =0.4= |
-| =chai-context-books-height= | 面板下方书单的高度（占窗口框架的比例，或行数） | =0.3= |
-| =chai-context-panel-entry-gap= | 面板里两条高亮之间空行的高度（占一行高度的比例），=nil= 表示不留空 | =0.4= |
-| =chai-marks-file= | 每本书的高亮和批注在哪里 | =~/.emacs.d/chai/marks.eld= |
-| =chai-index-preview-chars= | 索引中为展示保存的段落字数 | =240= |
-| =chai-index-chunk-max-chars= | 单个段落的字数上限 | =800= |
-| =chai-index-progress-in-echo-area= | 在 echo area 显示重建进度 | =t= |
-| =chai-index-echo-interval= | 两条进度消息之间的最短间隔（秒） | =1.0= |
-| =chai-index-auto-delay= | 保存后多少秒空闲才重新索引 | =5= |
+=M-x chai-library-open= 列出所有的书，带作者、书名、阅读状态和评分。
 
-* Library（知识库）
-
-Chai 的 Library 是一个 Org 文件目录。只要将 =.org= 文件放入
-=chai-library-directory=，打开或刷新 Library 时就会自动接管。你*不需要*先运行导入命令。
-
-** 导入文件
-
-如果你从 PDF/Markdown/EPUB/HTML 开始，可以用以下方式将其转换为 Org 并放入知识库：
-
-- =M-x chai-library-import= —— 批量导入 inbox 目录中的所有文件
-- =C-u M-x chai-library-import= —— 导入单个指定文件
-- =M-x chai-library-auto-rename-all= —— 重命名/接管知识库目录中所有未规范命名的 =.org= 文件
-
-*** 网页导入：Copy as Org Mode 浏览器插件
-
-对于网页文章，建议使用 [[https://github.com/yibie/Copy-as-org-mode-chrome][Copy as Org Mode]] 浏览器插件。它已支持
-[[https://github.com/alexkreidler/Defuddle][defuddle]]，复制出的内容会包含作者、标题等元信息，并且已经是 Org 格式。
-直接将其粘贴到 =chai-library-directory=，Chai 会自动接管并保持元信息完整，
-无需手动修改文件名。
-
-通过命令行：
-
-#+begin_src bash
-# 批量导入
-python convert-to-org.py \
-  --temp ~/.emacs.d/chai/inbox/ \
-  --reference ~/.emacs.d/chai/library/ \
-  --archive ~/.emacs.d/chai/archive/
-
-# 单文件导入
-python convert-to-org.py \
-  --file ~/Downloads/paper.pdf \
-  --reference ~/.emacs.d/chai/library/
-#+end_src
-
-*** 支持格式
-
-- PDF（支持扫描版 OCR，仅限 macOS）
-- Markdown
-- EPUB
-- HTML
-
-** 直接打开条目
-
-运行 =M-x chai-library-open-book=，minibuffer 会直接显示 Library 中的原始文件名，
-不再重新拼接标题、作者或 ID。输入关键词筛选后按 =RET=，即可直接打开选中的 Org 文件，
-不需要先打开 Library 表格。命令只列出 =.org= 文件名，选中前不会解析正文或元数据。
-
-** 文件名格式
-
-导入后的文件使用结构化命名：
-
-#+begin_example
-ID__Author__Title==keyword1_keyword2--status-rating.org
-#+end_example
-
-分隔符含义：
-- =__= —— 元数据分隔（ID、作者、标题）
-- ==== —— 关键词分隔
-- =--= —— 状态和评分
-
-也可以从终端运行批量重命名脚本：
-
-#+begin_src bash
-emacs --batch -L . -l chai-library.el -l chai-library-batch-rename.el \
-      --eval '(chai-library-batch-rename)'
-#+end_src
-
-** 使用 Library
-
-运行 =M-x chai-library-open= 打开知识库界面（全屏显示）：
-
-[[file:pics/chai-library.png]]
-
-| 按键 | 功能 |
+| 按键 | 作用 |
 |------+------|
-| =?= | 打开 transient 快捷命令菜单 |
-| =RET= | 打开选中的书籍/文档 |
-| =s= | 设置阅读状态（unread/reading/done/archived） |
-| =r= / =0-5= | 设置评分（0-5 星） |
-| =k= | 设置关键词（逗号分隔，编码到文件名中） |
-| =a= | 手动重命名/接管选中文件 |
-| =d= | 删除文件（需确认） |
-| =/= | 按标题/作者/关键词过滤 |
-| =c= | 清除过滤 |
-| =S= | 切换排序方式 |
-| =g= | 刷新列表 |
-| =h= | 不打开书，查看这本书的高亮和批注 |
+| =RET= | 打开书 |
+| =h= | 不打开书，查看它的高亮 |
+| =s= | 设置阅读状态 |
+| =0=–=5= | 设置评分 |
+| =k= | 设置关键词 |
+| =/= / =c= | 过滤 / 清除过滤 |
+| =f= / =F= | 搜索全部书 / 只搜这本 |
+| =?= | 所有命令 |
 
-=?= 打开的是 *transient* 快捷命令菜单——它是一个快捷命令面板，不是常驻操作面板。
-选择一个命令执行后就会回到表格。
+不想开书库表格，可以用 =M-x chai-library-open-book= 按名字选一本直接打开。导入、文件名规则和按键
+自定义见 [[file:docs/library_cn.org][书库]]。
 
-按 =g= 刷新时会尽量保持当前书籍/选中位置。
+* 标记
 
-=chai-library-mode= 下会自动禁用 Evil，避免上述按键被 Evil 覆盖。
+选中文字，然后：
 
-可以通过 =chai-library-keybindings= 自定义 Library 按键。若在加载 Chai 后修改，
-再运行 =M-x chai-library-apply-keybindings= 使其生效。
-
-#+begin_src elisp
-(setq chai-library-keybindings
-      '(("RET" . chai-library-open-book-at-point)
-        ("R"   . chai-library-refresh)
-        ("K"   . chai-library-set-keywords)))
-(chai-library-apply-keybindings)
-#+end_src
-
-* 高亮与评论
-
-** 存储语法
-
-在阅读 Org 文件时，Chai 会根据选区是否包含实际换行，自动选择高亮的存储方式：
-
-- 连续文本：=[[chai:TYPE][TEXT]]=；带注释时使用 =[[chai:TYPE:NOTE][TEXT]]=
-- 跨行文本：使用 =#+BEGIN_CHAI :type TYPE= ... =#+END_CHAI=，保留原始换行和段落
-- 自由评论块：=#+BEGIN_CHAI_COMMENT= ... =#+END_CHAI_COMMENT=
-
-连续文本仍使用 Org link 作为持久化标记，显示时使用配置的 Chai face；跨行文本使用
-special block，正文沿用 Org 的 `org-quote` 样式，block header 保留 `:type TYPE` 作为可见的
-类型标记。两种形式都会被收集器统一识别。
-
-** 命令
-
-| 命令 | 功能 |
+| 命令 | 作用 |
 |------+------|
-| =M-x chai-highlight-region= | 高亮选中区域 |
-| =M-x chai-highlight-annotate= | 高亮并添加注释 |
-| =M-x chai-remove-highlight= | 移除光标处高亮 |
-| =M-x chai-add-comment= | 输入并插入一条自由评论 |
-| =M-x chai-insert-comment= | 插入 =#+BEGIN_CHAI_COMMENT= 块 |
-| =M-x chai-export-highlights-copy= | 以纯文本复制高亮与评论 |
-| =M-x chai-export-highlights-copy-org= | 以 Org 格式复制高亮与评论 |
-| =M-x chai-export-heading= | 打开可编辑的临时 heading buffer |
-| =M-x chai-store-notes= | 收集本文标记，稍后插入别处 |
-| =M-x chai-insert-stored-notes= | 在光标所在标题下插入已收集的标记 |
-| =M-x chai-context-panel-toggle= | 切换高亮概览面板 |
-| =M-x chai-show-book-marks= | 不打开书查看它的高亮，下方列出有高亮的书 |
-| =M-x chai-refresh-annotations= | 刷新注释 overlay |
+| =M-x chai-highlight-region= | 高亮，并选择类型 |
+| =M-x chai-highlight-annotate= | 高亮并写一句批注 |
+| =M-x chai-add-comment= | 写一段自己的想法 |
+| =M-x chai-remove-highlight= | 去掉光标处的高亮 |
 
-** 高亮系统
+右键的 *Chai* 菜单里也有这些操作。/key/、/idea/、/question/ 等类型各有颜色，可以修改，也可以
+自己添加。见 [[file:docs/marks_cn.org][高亮、批注与笔记]]。
 
-Chai 提供 12 种语义化高亮类型。每种类型都对应一个 face，因此高亮会直接显示在
-buffer 中。face 同时适配浅色/深色主题，你也可以自定义或新增类型。
+* 翻看高亮
 
-在启用 Chai 的 Org buffer 中任意位置右键，所有 Chai 操作都收在唯一的 *Chai* 子菜单里，
-不会占满整个右键菜单。子菜单从上到下依次是：
+高亮留在书里，Chai 在侧边面板里把它们拿给你看。
 
-- 在 chai 链接上右键时：=Change type=（修改类型）、=Edit annotation=（编辑注释）、
-  =Remove highlight=（移除高亮）、=Copy text=（复制高亮文本）
-- =Highlight region...= 为选区选择任意类型；=Highlight TYPE= 快捷项从
-  =chai-highlight-types= 动态生成；=Highlight with note...= 高亮并添加注释
-- =Add comment= 把选区包进 =#+BEGIN_CHAI_COMMENT= 块，无选区时在光标处插入空评论块
-- =Store notes= / =Insert stored notes= 见「收集与插入笔记」
-
-[[file:pics/chai-context-menu.png]]
-
-[[file:pics/chai-annotation.png]]
-
-*** 内置类型
-
-- 🔴 *important* —— 重要观点
-- 🟢 *idea* —— 灵感/想法
-- 🟠 *question* —— 疑问
-- 🟡 *critical* —— 关键内容
-- 💛 *key* —— 中心思想/主旨句（黄色高亮）
-- 🔴 *core* —— 定义/核心考点（红/橙色高亮）
-- 🟢 *detail* —— 数据/关键细节（绿色下划线）
-- 🔵 *example* —— 案例/辅助证据（蓝色下划线）
-- 🟣 *hard* —— 难点/逻辑转折（紫色波浪线）
-- ⬜ *block* —— 完整观点段落（灰色边框）
-- 🟪 *view* —— 作者观点/个人心得（紫色）
-- ⚫ *outdated* —— 排除/过时信息（删除线）
-
-自定义高亮类型：
-
-#+begin_src elisp
-(setq chai-highlight-types
-      '(("important" . chai-highlight-important)
-        ("idea" . chai-highlight-idea)
-        ("key" . chai-highlight-key)
-        ;; ... 添加自定义类型
-        ("todo" . hl-line)))
-#+end_src
-
-内置 `key` face 在浅色主题下使用更明显的柔和琥珀色背景，避免和编辑区背景混在一起。
-如果需要其它配色，可以直接自定义这个 face，或替换 `chai-highlight-types` 中的对应项。
-
-** 翻看高亮
-
-高亮和批注始终留在书里，不导出。Chai 在侧边面板里把它们拿给你看，有两种方式。
-
-*** 不打开书，看一本书的高亮
-
-在书库表格里对着一本书按 =h=，或者运行 =M-x chai-show-book-marks=，从有高亮或批注的书里选一本。
-这本书的高亮在右侧按章节标题排列，顺序和书里一样，每条带行号和批注。面板下方列出所有有高亮的书，
-点一本就切换过去。只有跳到某条高亮时，书才会被打开。
-
-[[file:pics/chai-marks-browse.png]]
+*不用打开书。* 在书库里对着一本书按 =h=，或者运行 =M-x chai-show-book-marks=。高亮按书的章节
+标题排列，顺序和书里一样。下面是所有标过的书，点一本就切换。点一条高亮，书会打开并跳到那里。
 
 | 位置 | 按键 | 作用 |
 |------+------+------|
 | 面板 | =RET= / 点击 | 打开书并跳到这条高亮 |
-| 面板 | =n= / =p= | 下一条 / 上一条 |
-| 书单 | =RET= / 点击 | 面板换成这本书的高亮 |
-| 书单 | =n= / =p= | 下一本 / 上一本 |
-| 两者 | =q= | 关闭面板和书单 |
+| 书单 | =RET= / 点击 | 换成这本书的高亮 |
+| 两者 | =n= / =p= | 下一条 / 上一条 |
+| 两者 | =q= | 关闭 |
 
-*** 跟着打开的书
-
-读书时运行 =M-x chai-context-panel-toggle=（或绑定后按 =C-c p=），按类型分组列出这本书的高亮，批注排在最后。
-光标所在高亮的类型组会突出显示，面板随你的编辑更新。=RET= 或点击跳到那一条，=n= / =p= 上下移动，=q= 关闭。
+*跟着打开的书。* 读书时运行 =M-x chai-context-panel-toggle=，按类型列出这本书的高亮，点一条就跳过去。
 
 [[file:pics/chai-context-panel.png]]
 
-*** 面板的数据从哪来
+* 把笔记带出来
 
-面板读的是一张小表，记录每本书的每条高亮和批注在哪里：种类、类型、批注、行号、所在章节和一小段预览。
-这张表随你的操作即时更新：打开书、每次高亮或批注、保存书时都会记录；书在 Emacs 之外被改过，下次用到时
-会重新读这一本。表在两次启动之间保存在 =chai-marks-file= 里，和检索索引一样，删掉只需重新读取。
+读完一本书，运行 =M-x chai-store-notes=。然后在你自己的笔记里运行 =M-x chai-insert-stored-notes=：
+高亮会放在一个以书名命名的标题下，保留章节结构，并带着指回原文的链接。
 
-其他包不用打开书就能查到一本书的高亮：=(chai-marks-book ID)= 返回 =:title=、=:file= 和 =:marks=。
-
-宽度和间距：=chai-context-panel-width=（占框架的比例）、=chai-context-books-height=（书单高度）、
-=chai-context-panel-entry-gap=（两条之间的空隙）。
-
-** 自由评论块
-
-如果有一段想法并不依附于某个具体高亮片段，可以使用 =#+BEGIN_CHAI_COMMENT= 块：
-
-#+begin_example
-#+BEGIN_CHAI_COMMENT
-这是我对上面段落的想法。
-#+END_CHAI_COMMENT
-#+end_example
-
-- =M-x chai-add-comment= 会提示输入评论文本，并插入完整评论块。
-- =M-x chai-insert-comment= 插入空块；若有选中区域，则将其包裹成评论块。
-- 评论块会按原文顺序与高亮一起导出。
+只想复制的话，用 =M-x chai-export-highlights-copy-org=；想先调整顺序，用 =M-x chai-export-heading=。
+格式见 [[file:docs/marks_cn.org][高亮、批注与笔记]]。
 
 * 检索
 
-Chai 可以一次检索知识库里的所有条目，并直接跳到命中的段落。索引是一个旁路的
-SQLite 数据库，由你的 Org 文件生成，不会修改它们；删掉索引的代价只是重建一次。
+先用 =M-x chai-index-rebuild= 建一次索引。它在后台运行，以后只重读改过的书。
 
-检索命令不需要额外配置：它们由 =chai= 通过 autoload 暴露，只要加载了 Chai 就能在
-=M-x= 里看到，第一次调用时才真正加载检索代码。
-
-** 建立索引
-
-| 命令 | 功能 |
+| 命令 | 作用 |
 |------+------|
-| =M-x chai-index-rebuild= | 更新索引（只重读内容变化过的条目） |
-| =C-u M-x chai-index-rebuild= | 强制全量重建 |
-| =M-x chai-index-update-file= | 只重新索引当前 buffer 对应的条目 |
-| =M-x chai-index-status= | 查看已索引的条目数与段落数 |
-| =M-x chai-index-reset= | 删除整个索引 |
-| =M-x chai-index-stop= | 停止正在运行的重建 |
-| =M-x chai-index-auto-mode= | 保存后自动重新索引该条目 |
+| =M-x chai-search= | 搜索所有的书 |
+| =M-x chai-search-highlights= | 只搜你标过的内容 |
 
-交互调用时重建在**一个独立的 Emacs 进程**里进行，你的编辑会话完全不受影响，进度显示在
-echo area 与 mode line。重建过程中就可以检索：每本书完成即提交。随时可以停止，下次从中断处继续。
-
-重建是增量的：内容哈希未变的条目直接跳过，只有第一遍是昂贵的。开启
-=chai-index-auto-mode= 后，你保存过的条目会在几秒空闲之后自动重新索引，
-索引跟着你的阅读走，不用你去管。
-
-在 Library 表格里，=f= 检索所有条目，=F= 只检索光标所在的那一本。
-
-在一个 2788 本、790 MB Org 正文的真实库上实测：首次全量约三分钟，之后无变更的一遍约
-15 秒，索引约占 1.3 GB。重建进行中检索仍在毫秒级。索引是单个文件，随时可以删除。
-
-** 检索
-
-#+begin_src elisp
-M-x chai-search             ;; 检索所有条目
-M-x chai-search-highlights  ;; 只检索你标注过的段落
-#+end_src
-
-在 =*Chai Search*= buffer 中：
-
-| 按键 | 操作 |
-|------+------|
-| =RET= / =mouse-1= | 在当前窗口打开该段落 |
-| =o= | 在另一个窗口打开 |
-| =n= / =p= | 下一条 / 上一条 |
-| =g= | 重新执行上次查询 |
-| =q= | 关闭结果 |
-
-每条结果都带着段落在原文中的精确位置，打开后落在正文上，而不是文件开头。索引只保存每段
-前 =chai-index-preview-chars= 个字符——结果列表显示的就是这些，而完整保存每一段曾占掉索引
-的一半以上。=chai-search-passage-text= 会从源文件读回完整段落，因此它反映的是文件**当前**
-的内容，而不是索引时的快照。结果还会标出
-段落所在的完整标题路径——=第五章 分布式系统 › 第三节 共识协议 › Raft=——让你一眼看出
-它在一本长书里的位置。只有段落正上方那一级标题参与检索：把整条路径也索引进去，会让任何
-命中章节标题的查询返回整章的段落。
-
-** 中文检索
-
-Chai 把中文按相邻双字切分入索引，而不是把一整串中文当成一个词，因此查
-=共识算法= 能命中只写了 =分布式共识= 的条目，且不需要任何外部分词器。中英文
-可以混在同一个查询和同一本书里。
-
-** 标注过的段落排序更靠前
-
-被你高亮或评论过的段落会被召回两次：一次作为普通正文，一次作为标注过的正文。
-两条排名用 Reciprocal Rank Fusion 融合，因此你判断过重要的段落会排在同等相关
-但从未标注过的段落之前。
-
-** 过滤
-
-=chai-search= 接受一个可选 plist 来收窄检索范围：
-
-#+begin_src elisp
-(chai-search "共识" '(:status done))           ;; 只搜标为 done 的条目
-(chai-search "共识" '(:keyword "distsys"))     ;; 只搜带该关键词的条目
-(chai-search "共识" '(:highlighted t))         ;; 只搜标注过的段落
-(chai-search "共识" '(:type "important"))      ;; 只搜 IMPORTANT 高亮
-#+end_src
+在结果里按 =RET= 会打开原文并停在那一段。中文不需要额外设置；你标过的段落排得更靠前。过滤条件、
+索引本身和可选的语义检索见 [[file:docs/search_cn.org][检索]]。
 
 * 问答
 
-Chai 负责找到段落，写回答的事交给别人。下面两条路径共用同一套引用契约：段落带编号、
-模型写出的编号要对着实际给出的范围校验、有效编号跳到书里的确切位置。
+提一个问题，回答会引用你的书，每处引用都能跳回原文。
 
-** 配合聊天客户端（推荐）
+- 用 [[https://github.com/yibie/superchat][superchat]] 的话，消息以 =/chai= 开头。
+- 不用的话，=M-x chai-ask= 调用本地模型（默认是 Ollama）。
 
-如果你在 Emacs 里已经有聊天客户端，就让它负责回答，Chai 只负责找。
-=chai-superchat.el= 把 Chai 接进 [[https://github.com/yibie/superchat][superchat]]：每一轮输入都会去检索你的书，
-找到的段落以编号材料的形式挂到 prompt 上，回答里的引用变成跳回原文的按钮。
+见 [[file:docs/asking_cn.org][带引用的问答]]。
 
-不需要任何配置：加载 =chai= 就已经安排好了，superchat 一加载集成就跟着起来；
-没有 superchat 时它完全不加载。=M-x chai-superchat-mode= 可以开关。
+* 更多
 
-*** superchat 在什么情况下会检索知识库？
+- [[file:docs/configuration_cn.org][配置]]：目录和设置
+- [[file:docs/library_cn.org][书库]]：导入、文件名、按键
+- [[file:docs/marks_cn.org][高亮、批注与笔记]]：语法、类型、导出格式
+- [[file:docs/search_cn.org][检索]]：索引、过滤、语义召回
+- [[file:docs/asking_cn.org][带引用的问答]]：superchat 和 =chai-ask=
+- [[file:docs/commands_cn.org][命令速查]]：所有命令，以及和其他工具的配合
+- [[file:CHANGELOG_cn.org][更新日志]]：从 v2 升级要注意，v3.0.0 删除了 =chai-export-preview= 和 =chai-export-preview-save=
 
-在你明确要求之前，从不。superchat 是通用聊天客户端——你问 git diff 的时候不该被塞进
-几章书——所以只有两个刻意的入口：
+* 许可
 
-#+begin_src text
-/chai 共识算法是什么           ;; 只这一次
-#+end_src
-
-#+begin_src elisp
-M-x chai-superchat-cowork      ;; 这个对话，从现在开始
-C-u M-x chai-superchat-cowork  ;; 这个对话停止检索
-#+end_src
-
-=/chai= 只为这一轮查书，对话的其他部分不受影响；回答留在对话流里，可以照常追问。
-=chai-superchat-cowork= 标记整个对话，标记跟着对话走，不跟着你当前在哪个 buffer。
-
-如果你主要就是用 superchat 读书，把 =chai-superchat-scope= 设为 =always= 让每一轮都检索。
-完全不经 superchat 提问，用 =chai-ask=。
-
-分工按"谁掌握什么知识"划：选模型、流式、会话、记忆、工具是 superchat 的，它在这些
-上做得比一个阅读工具好得多——对话中途 =@claude-sonnet= 换模型、多 provider、MCP 工具。
-而"=[3]= 指的是某个 Org 文件第几个字符、在哪一章之下"是 Chai 的，superchat 无从知道。
-所以这层集成刻意做得很薄：段落往一边送，引用往另一边回。
-
-同一个接缝对任何客户端都成立：=chai-context-for= 给出编号段落，=chai-context-render=
-渲染材料块，=chai-context-citations= 校验模型写出的编号，=chai-context-linkify= 把它们
-变成跳转。接别的客户端也就十几行。
-
-** 独立使用
-
-=chai-ask= 不依赖任何聊天客户端，通过 curl 连一个本地服务，在自己的 buffer 里渲染回答。
-
-#+begin_src elisp
-M-x chai-ask        ;; 提问
-M-x chai-ask-again  ;; 重问上一个问题
-#+end_src
-
-在 =*Chai Answer*= buffer 里，在引用上按 =RET= 打开那一段，=n= / =p= 在引用之间移动。
-
-回答是流式写出的。请求里关闭了模型的长链思考——思考型模型会把整个回答预算花在
-动笔之前，而材料本来就已经摆在它面前了。
-
-三条规则保证回答不跑偏：
-
-- **引用要校验，不能信任。** 模型拿到的是编号 =[1]..[N]= 的段落，超出这个范围的
-  编号会被丢弃而不是显示。只给了五段却引用 =[9]=，那个出处是它编的。
-- **上下文在发送前先算预算。** 超出模型窗口不会报错，运行时会从**开头**丢弃 token，
-  而指令正在开头。所以段落是装得下才放，多出来的留在外面。
-- **检索不到就不回答。** Chai 直接说明，而不是让模型凭自己的记忆作答。
-
-需要本地模型服务（默认 Ollama）和 =curl=。
-
-| 变量 | 说明 | 默认值 |
-|------+------+--------|
-| =chai-ask-model= | 生成回答的模型 | =qwen3.5:9b= |
-| =chai-ask-endpoint= | 服务地址 | =http://localhost:11434= |
-| =chai-ask-passages= | 最多使用几段材料 | =8= |
-| =chai-ask-context-tokens= | 这些材料的 token 预算 | =4000= |
-| =chai-ask-think= | 允许模型先长链思考 | =nil= |
-
-* 语义召回（可选）
-
-词法检索找的是**包含你这些字**的段落；语义召回还能找到**意思对上、用词不同**的
-段落——问"为什么人会拖延"，它能找到整章讲这件事、却一次没重复你措辞的内容。
-
-它完全可选：不装，Chai 的检索和现在一模一样。
-
-** 启用
-
-1. 安装 [[https://github.com/asg017/sqlite-vec][sqlite-vec]]，把可加载扩展放到 =~/.emacs.d/chai/vec0.dylib=
-   （Linux 是 =.so=，Windows 是 =.dll=），或设置 =chai-vector-extension=。
-   文件名必须保持 =vec0=：Emacs 只从一份固定白名单里加载 SQLite 扩展。
-2. 拉取嵌入模型：=ollama pull bge-m3=。
-3. 运行 =M-x chai-vector-build=。
-
-#+begin_src elisp
-M-x chai-vector-build    ;; 嵌入知识库的 section（耗时长，可中断续跑）
-M-x chai-vector-status   ;; 查看已嵌入的比例
-M-x chai-vector-stop     ;; 停止嵌入
-M-x chai-search-semantic ;; 单次带语义召回的检索
-#+end_src
-
-和建索引一样，嵌入在独立 Emacs 进程中进行，可停止可续跑。在 2788 本的真实库上实测：
-一次性约四小时，索引增加约 90 MB。
-
-** 嵌入什么，为什么
-
-嵌 section，不嵌段落。逐段嵌入要十三小时，且每次查询多 0.6 秒（向量检索是线性扫描）；
-按 section 只要四小时，延迟也只是零头。而且没有损失：语义召回赢下来的那些查询全是
-**章节级的主题匹配**，而 section 正是这个粒度。
-
-向量以 =int8= 量化存储，保留 98–100% 的排序质量，体积只有四分之一。
-
-** 用在哪里
-
-=chai-ask= 只要语义召回可用就会启用它——那多出的十分之一秒，在模型自身的延迟面前
-可以忽略。普通的 =chai-search= 不启用，因此保持在毫秒级；=chai-search-semantic=
-可以为单次检索打开，把同名变量设为 t 则长期打开。
-
-语义通道**只会增加候选**。向量检索无论你问什么都会返回最近邻，所以它永远无法说明
-"什么都没匹配上"——这个判断始终归词法通道。
-
-* 收集与插入笔记
-
-类似 =org-store-link=，只不过收集的是整篇的标记：读完一篇后运行
-=M-x chai-store-notes=（或右键 → /Chai → Store notes/），把高亮与评论存成一份快照，
-不经过 kill ring。范围与复制命令一致：有选区收集选区，=C-u= 收集当前子树，否则收集整篇。
-对同一篇再次整篇收集，会替换之前的快照。
-
-然后到任意 Org 笔记中运行 =M-x chai-insert-stored-notes=（或在目标位置右键 →
-/Chai → Insert stored notes/）。只有一份快照时直接插入；有多份时从列表中选择，最新的排在最前。
-笔记会成为光标所在标题的最后一个子标题（加 =C-u= 则作为同级标题放在其子树之后；在第一个标题之前则作为顶级标题），并套在一个
-以原文 =#+TITLE=（没有时用 Library 文件名中的书名）命名、带回链的标题下：
-
-#+begin_example
-* 关于注意力经济的思考
-我自己的思考……
-** 注意力经济
-:PROPERTIES:
-:SOURCE: [[chai:20240101T120000][注意力经济]]
-:END:
-*** 第一章
-**** [KEY] 原文高亮文本
-:PROPERTIES:
-:SOURCE: [[chai:20240101T120000::42][L42]]
-:END:
-#+end_example
-
-插入后快照即被移除；设置 =chai-stored-notes-keep-after-insertion= 可保留快照以便再次插入。
-快照只保存在当前 Emacs 会话中。
-
-* 导出格式
-
-Chai 区分*输入/存储语法*（阅读时直接写的标记）和*导出语法*（复制到 kill-ring 或在预览 buffer 中展示的内容）。
-
-=M-x chai-export-highlights-copy-org= 将高亮与评论按原文顺序复制为朴素的 Org 条目。高亮 heading 使用可见的 =*[TYPE]= 前缀，自由评论使用 =*[COMMENT]= 前缀，每个条目只在 drawer 中保留一个 =:SOURCE:= 属性。不再添加 TODO 状态、quote block、annotation block 或文档级文件头。
-
-annotation 会作为 drawer 下方的普通文本输出。跨行原文保留在 heading 下方的普通正文中，连续文本直接放在 heading 标题中。
-
-=M-x chai-export-heading= 会把同样的条目放入可编辑的
-=*Chai Heading Export*= buffer。它是没有关联文件的临时 buffer，整理后把需要的部分复制到
-其他笔记中。Chai 不把导出写成文件：高亮和批注留在书里，由上下文面板在旁边显示。
-
-#+begin_example
-* [IMPORTANT] 原文高亮文本
-:PROPERTIES:
-:SOURCE: [[file:/path/to/source.org::25][L25]]
-:END:
-#+end_example
-
-带注释的高亮会把注释作为 drawer 下方的普通文本：
-
-#+begin_example
-* [IDEA] 原文高亮文本
-:PROPERTIES:
-:SOURCE: [[file:/path/to/source.org::25][L25]]
-:END:
-annotation 文本
-#+end_example
-
-自由评论导出为 =*[COMMENT]= headline：
-
-#+begin_example
-* [COMMENT] 自由批注文本
-:PROPERTIES:
-:SOURCE: [[file:/path/to/source.org::120][L120]]
-:END:
-#+end_example
-
-=L25= 链接跳转到源文件中的对应行号。
-
-* 命令速查
-
-** Library 命令
-
-| 命令 | 功能 |
-|------+------|
-| =M-x chai-library-open= | 打开 Library 表格 |
-| =M-x chai-library-open-book= | 在 minibuffer 选择书籍并直接打开 |
-| =M-x chai-library-import= | 从 inbox 批量导入（加前缀导入单个文件） |
-| =M-x chai-library-auto-rename-all= | 重命名/接管知识库目录中所有未规范命名的 =.org= 文件 |
-| =M-x chai-library-refresh= | 刷新 Library 表格 |
-| =M-x chai-library-set-status= | 设置当前书籍阅读状态 |
-| =M-x chai-library-set-rating= / =0-5= | 设置当前书籍评分 |
-| =M-x chai-library-set-keywords= | 设置当前书籍关键词 |
-| =M-x chai-library-delete= | 删除当前书籍 |
-| =M-x chai-library-apply-keybindings= | 重新应用自定义的 =chai-library-keybindings= |
-
-** 阅读 / 高亮命令
-
-| 命令 | 功能 |
-|------+------|
-| =M-x chai-highlight-region= | 高亮选中区域 |
-| =M-x chai-highlight-annotate= | 高亮并添加注释 |
-| =M-x chai-remove-highlight= | 移除光标处高亮 |
-| =M-x chai-add-comment= | 提示输入并插入自由评论 |
-| =M-x chai-insert-comment= | 插入 =#+BEGIN_CHAI_COMMENT= 块 |
-| =M-x chai-export-highlights-copy= | 以纯文本复制标记 |
-| =M-x chai-export-highlights-copy-org= | 以 Org 格式复制标记 |
-| =M-x chai-store-notes= | 收集本文标记，稍后插入别处 |
-| =M-x chai-insert-stored-notes= | 在光标所在标题下插入已收集的标记 |
-| =M-x chai-context-panel-toggle= | 切换高亮概览面板 |
-| =M-x chai-show-book-marks= | 不打开书查看它的高亮，下方列出有高亮的书 |
-| =M-x chai-refresh-annotations= | 刷新注释 overlay |
-
-** 检索命令
-
-| 命令 | 说明 |
-|------+------|
-| =chai-index-rebuild= | 从知识库更新检索索引 |
-| =chai-index-update-file= | 重新索引当前条目 |
-| =chai-index-status= | 查看索引规模与更新时间 |
-| =chai-index-reset= | 删除索引 |
-| =chai-index-stop= | 停止正在运行的重建 |
-| =chai-search= | 检索所有条目 |
-| =chai-search-highlights= | 只检索标注过的段落 |
-| =chai-search-semantic= | 带语义召回的检索 |
-| =chai-ask= | 带引用地回答问题 |
-| =chai-ask-again= | 重问上一个问题 |
-| =chai-superchat-mode= | 把 Chai 接进 superchat |
-| =chai-superchat-cowork= | 让当前对话开始检索知识库 |
-| =chai-vector-build= | 为语义召回嵌入知识库 |
-| =chai-vector-status= | 查看嵌入进度 |
-| =chai-vector-stop= | 停止嵌入 |
-
-* 快速入门
-
-1. *放入材料* —— 将 =.org= 文件直接放入 =chai-library-directory=，或用
-   =M-x chai-library-import= 导入 PDF/Markdown/EPUB/HTML。
-2. *打开材料* —— 直接运行 =M-x chai-library-open-book= 在 minibuffer 选择并打开，
-   或运行 =M-x chai-library-open= 后按 =RET= 打开当前条目。
-3. *高亮* —— 选中文字，运行 =M-x chai-highlight-region= 或
-   =M-x chai-highlight-annotate=。
-4. *导出* —— 读完后运行 =M-x chai-store-notes=，到自己的笔记里运行
-   =M-x chai-insert-stored-notes=；或 =M-x chai-export-heading= 先整理再复制。
-
-* 与其他工具集成
-
-Chai 设计为与现有笔记系统协同工作：
-
-- *Org-roam* —— 将导出的高亮粘贴到 Org-roam 笔记
-- *Denote* —— Chai 使用与 Denote 兼容的时间戳 ID
-- *Citar/Org-cite* —— 在书籍文件中添加 =#+BIBLIOGRAPHY= 引用
-
-* 贡献
-
-欢迎 Issue 和 PR！
-
-- 代码风格：遵循标准 Emacs Lisp 规范
-- 测试：如有新增功能，请在 =test/= 目录添加测试
-- 文档：更新此 README 以反映功能变更
-
-* 许可证
-
-GPL-3.0-or-later
-
-* 作者
-
-Yibie <yibie@outlook.com>
-
-* 致谢
-
-- 设计理念受 Zettelkasten 和渐进式总结法启发
-
-* Changelog
-
-** Unreleased
-
-- 面板里折成多行的高亮，续行对齐在文字下方，并按词折行（中文也一样）。
-
-** v3.0.0 (2026-12)
-
-- *ID 不再重复。* 生成新 ID 时，如果这一秒已被某本书占用，就顺延到下一个空闲的秒。以前同一秒内
-  导入的一批书共用一个 ID，=chai:= 链接打开哪本全凭顺序。没有 ID 前缀的文件如果带着别的书的
-  =:ID:=，收编时会换一个新的。
-- *长标题放得下。* 生成的文件名超过 250 字节时截短标题；以前这样的文件每次扫描都改名失败。
-- =M-x chai-show-book-marks= 只列出有高亮或批注的书；高亮按章节标题排列，面板下方的书单可以点选切换；两条高亮之间留一小段空（=chai-context-panel-entry-gap=）。
-- *高亮和批注留在书里。* =chai-marks.el= 记录每本书的高亮和批注在哪里，上下文面板可以
-  跳回原处：=RET= 或鼠标点击跳到条目，=n= / =p= 在条目之间移动。
-- *不再导出为文件。* 删除 =chai-export-preview=、=chai-export-preview-save=、
-  =chai-export-preview-directory= 和 =chai-export-heading-file=。复制到剪贴板、临时
-  heading buffer 和 stored notes 保留。
-- 所有面向用户的提示改为英文，包括 =chai-ask= 回答界面、引用标签和默认的模型指令
-  （回答语言仍跟随提问语言）。
-
-** v2.1.0 (2026-09)
-
-- 新增 =chai-store-notes= / =chai-insert-stored-notes=：读完后收集整篇标记，
-  到任意 Org 标题下插入，不经过 kill ring；两者也出现在右键菜单中。
-- 右键菜单中的所有 Chai 操作归拢到一个 *Chai* 子菜单。
-- Org 复制、heading buffer、preview 与直接保存会保留相关原文标题层级；选区与子树导出
-  会补齐祖先标题，但不会带入无关笔记
-- Library 表格可直接检索：=f= 搜全库，=F= 只搜光标所在的书
-- 新增 =chai-index-auto-mode=，保存书籍后在空闲时增量刷新该书索引
-- 加载 =chai= 后，superchat 出现时会可靠地接好可选集成；=/chai= 和对话级 cowork
-  仍需用户明确开启
-
-- 新增 =chai-ask=：基于知识库的流式回答，引用经过校验且可跳回原文段落
-- 新增 =chai-context.el=：编号段落与引用校验，任何聊天客户端都能用的接缝；
-  =chai-superchat.el= 据此把 Chai 接进 superchat
-- 新增可选的语义召回（=chai-vector-build=），作为第三路融合通道按语义而非字面查找
-- 两者都依赖本地模型服务，数据不出本机
-
-- 新增跨库检索：=chai-search= 与 =chai-search-highlights= 可跨所有条目查找段落
-  并跳转到精确位置
-- 新增 =chai-index.el= 旁路 SQLite 索引，按内容哈希增量重建
-- 中文检索无需外部分词器，通过相邻双字索引实现
-- 重建在独立 Emacs 进程中进行，可随时停止并从中断处恢复
-- 检索结果显示段落所在的完整标题路径
-- 高亮与评论过的段落通过双通道召回 + Reciprocal Rank Fusion 排在未标注段落之前
-
-** v2.0.0 (2026-06)
-
-- *工作流重新设计*：Chai 不再把原文分叉到独立工作台加工。现在直接在普通 Org 文件中
-  阅读，用标准 Org link（=[[chai:TYPE][TEXT]]=）标记高亮，用标准 Org block
-  （=#+BEGIN_CHAI_COMMENT=）写批注，只在需要时把高亮和批注收集导出。
-- *移除 Refinery*：移除中间工作台和笔记保存流程，Chai 聚焦于知识库管理与高亮导出。
-- *朴素 heading 导出*：Org 导出改为按原文顺序的 =*[TYPE]= / =*[COMMENT]= heading，
-  每个条目只有一个 =:SOURCE:= drawer。注释使用普通文本，不再添加 TODO 状态、quote block
-  或文档级文件头。
-- *导出预览*：新增 =M-x chai-export-preview= 打开可编辑预览 buffer，以及
-  =M-x chai-export-preview-save= 直接写出预览文件。
-- *临时笔记 buffer*：=M-x chai-export-heading= 打开同样的朴素 heading 导出；默认保持临时
-  buffer，也可以通过 =chai-export-heading-file= 设置固定路径，再用 =C-x C-s= 保存。
-- *高亮对比度*：暗色主题下的 Chai face 现在显式使用浅色前景，避免继承不可读或发黑的文字颜色。
-- *导出结果*：生成的 buffer/文件只包含收集后的 Org 条目，可以直接作为普通笔记继续编辑或保存，
-  不再由 Chai 添加文档级元数据。
-- *Library 快捷菜单*：=?= 在 Library 表格中打开 transient 快捷命令菜单。
-- *移除 tp.el*：Library 表格不再依赖 tp.el，状态/评分变更后刷新标准
-  tabulated-list 显示。
-- *保留批量重命名*：将重复的自动重命名逻辑合并为单一核心函数，供交互式导入和
-  批量脚本共用。
-- *README 重写*：README.org 与 README_cn.org 围绕当前的 Library + 高亮/评论 + 导出预览
-  工作流重写。
-- *浏览器插件*：README 推荐 [[https://github.com/yibie/Copy-as-org-mode-chrome][Copy as Org Mode]] 插件，用于导入带元信息的网页。
-
-** v1.1.0 (2026-02)
-
-- *Library*：新增 =k= 快捷键，用于为书目设置关键词；关键词编码到文件名
-  （===kw1_kw2= 段），可通过 =/= 过滤搜索
-- *Library*：修复关键词列在更改后不刷新的显示问题
-- *Library*：打开时自动全屏（=delete-other-windows=）
-- *注释*：包含 chai 链接的任意 org 文件打开时自动渲染注释 overlay，
-  无需手动启用 =chai-mode=
-
-** v1.0.0 (2025-01)
-
-- 初始版本发布
-- Library 知识库管理
-- 高亮与链接系统（12 种语义化类型）
-- 上下文面板（按类型分组显示高亮）
-- macOS OCR 支持
+GPL-3.0-or-later。作者 Yibie <yibie@outlook.com>。欢迎提 issue 和 pull request。设计受 Zettelkasten 和渐进式总结法启发。

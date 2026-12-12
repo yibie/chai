@@ -1,0 +1,113 @@
+#+TITLE: Chai Changelog
+
+* Unreleased
+
+- A highlight wrapped over several lines in the panel continues under its own
+  text, and wraps at words, Chinese included.
+
+* v3.0.0 (2026-12)
+
+- *IDs are unique.* A new ID moves to the next free second when a book
+  already has it; books imported within one second used to share one, and a
+  =chai:= link opened whichever came first.  A loose file that carries another
+  book's =:ID:= is adopted under a fresh one.
+- *Long titles fit.* A generated file name is kept under 250 bytes by
+  shortening the title; a longer one failed to rename on every scan.
+- =M-x chai-show-book-marks= offers only the books that hold highlights or
+  comments, lays the marks out under the book's headings, and lists the
+  marked books below the panel to switch between them.  A short gap,
+  =chai-context-panel-entry-gap=, separates two entries.
+- *Marks stay in the book.* =chai-marks.el= keeps where each book's highlights
+  and comments are, and the context panel leads back to them: =RET= or a click
+  goes to the entry, =n= / =p= move between entries.
+- *No export to files.* =chai-export-preview=, =chai-export-preview-save=,
+  =chai-export-preview-directory= and =chai-export-heading-file= are removed.
+  Copying to the kill ring, the temporary heading buffer and stored notes remain.
+- All user-facing messages and prompts are now in English, including the
+  =chai-ask= answer buffer, citation labels, and the default model instructions
+  (answers still follow the language of the question).
+
+* v2.1.0 (2026-09)
+
+- New =chai-store-notes= / =chai-insert-stored-notes=: store a document's
+  marks when you finish reading and insert them under any Org heading, without
+  going through the kill ring. Both are also in the right-click menu.
+- The right-click menu now groups every Chai action under one *Chai* submenu.
+- Org copy, heading buffers, preview, and direct save preserve the relevant
+  source heading hierarchy; range and subtree export restore ancestors without
+  including unrelated notes
+- Search is available directly from the Library table: =f= searches all books
+  and =F= limits the query to the book at point
+- =chai-index-auto-mode= incrementally refreshes a saved book after an idle delay
+- Loading =chai= now reliably activates the optional superchat integration when
+  superchat becomes available; =/chai= and conversation-level cowork mode remain
+  explicit opt-ins
+
+- Added =chai-ask=: streamed answers grounded in the Library, with validated
+  citations that jump back to the passage they came from
+- Added =chai-context.el=: numbered passages and validated citations, the seam
+  any chat client can use, and =chai-superchat.el= wiring it into superchat
+- Added optional semantic recall (=chai-vector-build=), a third fused channel
+  finding passages by meaning rather than wording
+- Both run against a local model server; nothing leaves the machine
+
+- Added cross-library search: =chai-search= and =chai-search-highlights= find
+  passages across every book and jump to the exact position
+- Added the =chai-index.el= side-car SQLite index with incremental,
+  content-hash based rebuilds
+- Chinese search works without an external segmenter, via overlapping
+  two-character indexing
+- Rebuilds run in a separate Emacs process and can be stopped and resumed
+- Hits show the full heading path of the passage
+- Highlighted and commented passages rank above unannotated ones through
+  Reciprocal Rank Fusion over both recall channels
+
+* v2.0.0 (2026-06)
+
+- *Workflow redesign*: Chai no longer forks content into a separate workbench.
+  You now read directly in ordinary Org files, mark text with standard Org links
+  (=[[chai:TYPE][TEXT]]=), add notes with standard Org blocks
+  (=#+BEGIN_CHAI_COMMENT=), and export collected marks only when needed.
+- *Refinery removed*: The intermediate Refinery workbench and note-saving flow
+  have been removed. Chai now focuses on Library management and highlight export.
+- *Plain heading export*: Org export now uses source-ordered =*[TYPE]= /
+  =*[COMMENT]= headings with one =:SOURCE:= drawer per entry. Notes are plain
+  text; TODO keywords, quote blocks, and document-level export headers are not
+  added.
+- *Export preview*: New =M-x chai-export-preview= opens an editable preview
+  buffer, and =M-x chai-export-preview-save= writes directly to the preview file.
+- *Temporary note buffer*: =M-x chai-export-heading= opens the same plain
+  headings in an unsaved editable buffer; configure =chai-export-heading-file=
+  to save it through the normal =C-x C-s= command without repeated file prompts.
+- *Highlight contrast*: dark-theme Chai faces now set an explicit light
+  foreground so highlights do not inherit an unreadable or black text color.
+- *Export output*: The generated buffer/file contains only the collected Org
+  entries, so it can be edited or saved as an ordinary note without Chai-owned
+  document metadata.
+- *Library transient menu*: =?= opens a quick transient command menu in the
+  Library table.
+- *tp.el removed*: Library table no longer depends on tp.el; status/rating
+  changes refresh the standard tabulated-list display.
+- *Batch rename retained*: Duplicate auto-rename logic merged into a single
+  core function used by both interactive import and the batch script.
+- *README rewrite*: README.org and README_cn.org rewritten around the current
+  Library + Highlight/Comment + Export Preview workflow.
+- *Browser extension*: README now recommends [[https://github.com/yibie/Copy-as-org-mode-chrome][Copy as Org Mode]] for importing web
+  pages with metadata.
+
+* v1.1.0 (2026-02)
+
+- *Library*: Add =k= keybinding to set keywords for a book; keywords are
+  encoded in the filename (===kw1_kw2= section) and searchable via =/
+- *Library*: Fix keywords column not refreshing after changes
+- *Library*: Open in full-frame window (=delete-other-windows=)
+- *Annotations*: Automatically render note overlays in any Org buffer
+  containing chai links, without requiring =chai-mode= to be active
+
+* v1.0.0 (2025-01)
+
+- Initial release
+- Library knowledge base management
+- Highlighting and linking system
+- Context Panel for structured annotation review
+- macOS OCR support

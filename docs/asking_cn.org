@@ -1,0 +1,78 @@
+#+TITLE: Chai — 带引用的问答
+
+[[file:../README_cn.org][← 返回 README]]
+
+* 问答
+
+Chai 负责找到段落，写回答的事交给别人。下面两条路径共用同一套引用契约：段落带编号、
+模型写出的编号要对着实际给出的范围校验、有效编号跳到书里的确切位置。
+
+** 配合聊天客户端（推荐）
+
+如果你在 Emacs 里已经有聊天客户端，就让它负责回答，Chai 只负责找。
+=chai-superchat.el= 把 Chai 接进 [[https://github.com/yibie/superchat][superchat]]：每一轮输入都会去检索你的书，
+找到的段落以编号材料的形式挂到 prompt 上，回答里的引用变成跳回原文的按钮。
+
+不需要任何配置：加载 =chai= 就已经安排好了，superchat 一加载集成就跟着起来；
+没有 superchat 时它完全不加载。=M-x chai-superchat-mode= 可以开关。
+
+*** superchat 在什么情况下会检索知识库？
+
+在你明确要求之前，从不。superchat 是通用聊天客户端——你问 git diff 的时候不该被塞进
+几章书——所以只有两个刻意的入口：
+
+#+begin_src text
+/chai 共识算法是什么           ;; 只这一次
+#+end_src
+
+#+begin_src elisp
+M-x chai-superchat-cowork      ;; 这个对话，从现在开始
+C-u M-x chai-superchat-cowork  ;; 这个对话停止检索
+#+end_src
+
+=/chai= 只为这一轮查书，对话的其他部分不受影响；回答留在对话流里，可以照常追问。
+=chai-superchat-cowork= 标记整个对话，标记跟着对话走，不跟着你当前在哪个 buffer。
+
+如果你主要就是用 superchat 读书，把 =chai-superchat-scope= 设为 =always= 让每一轮都检索。
+完全不经 superchat 提问，用 =chai-ask=。
+
+分工按"谁掌握什么知识"划：选模型、流式、会话、记忆、工具是 superchat 的，它在这些
+上做得比一个阅读工具好得多——对话中途 =@claude-sonnet= 换模型、多 provider、MCP 工具。
+而"=[3]= 指的是某个 Org 文件第几个字符、在哪一章之下"是 Chai 的，superchat 无从知道。
+所以这层集成刻意做得很薄：段落往一边送，引用往另一边回。
+
+同一个接缝对任何客户端都成立：=chai-context-for= 给出编号段落，=chai-context-render=
+渲染材料块，=chai-context-citations= 校验模型写出的编号，=chai-context-linkify= 把它们
+变成跳转。接别的客户端也就十几行。
+
+** 独立使用
+
+=chai-ask= 不依赖任何聊天客户端，通过 curl 连一个本地服务，在自己的 buffer 里渲染回答。
+
+#+begin_src elisp
+M-x chai-ask        ;; 提问
+M-x chai-ask-again  ;; 重问上一个问题
+#+end_src
+
+在 =*Chai Answer*= buffer 里，在引用上按 =RET= 打开那一段，=n= / =p= 在引用之间移动。
+
+回答是流式写出的。请求里关闭了模型的长链思考——思考型模型会把整个回答预算花在
+动笔之前，而材料本来就已经摆在它面前了。
+
+三条规则保证回答不跑偏：
+
+- **引用要校验，不能信任。** 模型拿到的是编号 =[1]..[N]= 的段落，超出这个范围的
+  编号会被丢弃而不是显示。只给了五段却引用 =[9]=，那个出处是它编的。
+- **上下文在发送前先算预算。** 超出模型窗口不会报错，运行时会从**开头**丢弃 token，
+  而指令正在开头。所以段落是装得下才放，多出来的留在外面。
+- **检索不到就不回答。** Chai 直接说明，而不是让模型凭自己的记忆作答。
+
+需要本地模型服务（默认 Ollama）和 =curl=。
+
+| 变量 | 说明 | 默认值 |
+|------+------+--------|
+| =chai-ask-model= | 生成回答的模型 | =qwen3.5:9b= |
+| =chai-ask-endpoint= | 服务地址 | =http://localhost:11434= |
+| =chai-ask-passages= | 最多使用几段材料 | =8= |
+| =chai-ask-context-tokens= | 这些材料的 token 预算 | =4000= |
+| =chai-ask-think= | 允许模型先长链思考 | =nil= |

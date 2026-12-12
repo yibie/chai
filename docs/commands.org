@@ -1,0 +1,63 @@
+#+TITLE: Chai — Commands
+
+[[file:../README.org][← Back to the README]]
+
+* Library Commands
+
+| Command | Function |
+|---------+----------|
+| =M-x chai-library-open= | Open the Library table |
+| =M-x chai-library-open-book= | Select a book in the minibuffer and open it |
+| =M-x chai-library-import= | Import files from inbox (or a single file with prefix) |
+| =M-x chai-library-auto-rename-all= | Rename/adopt all unmanaged =.org= files in the library directory |
+| =M-x chai-library-refresh= | Refresh the Library table |
+| =M-x chai-library-set-status= | Set reading status for book at point |
+| =M-x chai-library-set-rating= / =0-5= | Set rating for book at point |
+| =M-x chai-library-set-keywords= | Set keywords for book at point |
+| =M-x chai-library-delete= | Delete book at point |
+| =M-x chai-library-apply-keybindings= | Re-apply custom =chai-library-keybindings= |
+
+* Reading / Highlight Commands
+
+| Command | Function |
+|---------+----------|
+| =M-x chai-highlight-region= | Highlight selected region |
+| =M-x chai-highlight-annotate= | Highlight selected region with note |
+| =M-x chai-remove-highlight= | Remove highlight at point |
+| =M-x chai-add-comment= | Prompt for and insert a free-standing comment |
+| =M-x chai-insert-comment= | Insert a =#+BEGIN_CHAI_COMMENT= block |
+| =M-x chai-export-highlights-copy= | Copy marks as plain text |
+| =M-x chai-export-highlights-copy-org= | Copy marks as Org markup |
+| =M-x chai-store-notes= | Store marks to insert elsewhere |
+| =M-x chai-insert-stored-notes= | Insert stored marks at point |
+| =M-x chai-context-panel-toggle= | Toggle highlight overview panel |
+| =M-x chai-show-book-marks= | Show a book's marks without opening it, with the marked books listed below |
+| =M-x chai-refresh-annotations= | Refresh annotation overlays |
+
+* Search Commands
+
+| Command | Description |
+|---------+-------------|
+| =chai-index-rebuild= | Update the search index from the Library |
+| =chai-index-update-file= | Re-index the current book |
+| =chai-index-status= | Show index size and last update |
+| =chai-index-reset= | Delete the index |
+| =chai-index-stop= | Stop a running rebuild |
+| =chai-search= | Search every book |
+| =chai-search-highlights= | Search only annotated passages |
+| =chai-search-semantic= | Search with semantic recall as well |
+| =chai-ask= | Answer a question with citations |
+| =chai-ask-again= | Ask the last question again |
+| =chai-superchat-mode= | Wire Chai into superchat |
+| =chai-superchat-cowork= | Make this conversation read the Library |
+| =chai-vector-build= | Embed the Library for semantic recall |
+| =chai-vector-status= | Show how much is embedded |
+| =chai-vector-stop= | Stop an embedding run |
+
+* Integration with Other Tools
+
+Chai is designed to work alongside existing note-taking systems:
+
+- *Org-roam* — Paste exported highlights into Org-roam notes
+- *Denote* — Chai uses Denote-compatible timestamp IDs
+- *Citar/Org-cite* — Add =#+BIBLIOGRAPHY= references in book files

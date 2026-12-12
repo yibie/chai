@@ -1,0 +1,63 @@
+#+TITLE: Chai — 命令速查
+
+[[file:../README_cn.org][← 返回 README]]
+
+* Library 命令
+
+| 命令 | 功能 |
+|------+------|
+| =M-x chai-library-open= | 打开 Library 表格 |
+| =M-x chai-library-open-book= | 在 minibuffer 选择书籍并直接打开 |
+| =M-x chai-library-import= | 从 inbox 批量导入（加前缀导入单个文件） |
+| =M-x chai-library-auto-rename-all= | 重命名/接管知识库目录中所有未规范命名的 =.org= 文件 |
+| =M-x chai-library-refresh= | 刷新 Library 表格 |
+| =M-x chai-library-set-status= | 设置当前书籍阅读状态 |
+| =M-x chai-library-set-rating= / =0-5= | 设置当前书籍评分 |
+| =M-x chai-library-set-keywords= | 设置当前书籍关键词 |
+| =M-x chai-library-delete= | 删除当前书籍 |
+| =M-x chai-library-apply-keybindings= | 重新应用自定义的 =chai-library-keybindings= |
+
+* 阅读 / 高亮命令
+
+| 命令 | 功能 |
+|------+------|
+| =M-x chai-highlight-region= | 高亮选中区域 |
+| =M-x chai-highlight-annotate= | 高亮并添加注释 |
+| =M-x chai-remove-highlight= | 移除光标处高亮 |
+| =M-x chai-add-comment= | 提示输入并插入自由评论 |
+| =M-x chai-insert-comment= | 插入 =#+BEGIN_CHAI_COMMENT= 块 |
+| =M-x chai-export-highlights-copy= | 以纯文本复制标记 |
+| =M-x chai-export-highlights-copy-org= | 以 Org 格式复制标记 |
+| =M-x chai-store-notes= | 收集本文标记，稍后插入别处 |
+| =M-x chai-insert-stored-notes= | 在光标所在标题下插入已收集的标记 |
+| =M-x chai-context-panel-toggle= | 切换高亮概览面板 |
+| =M-x chai-show-book-marks= | 不打开书查看它的高亮，下方列出有高亮的书 |
+| =M-x chai-refresh-annotations= | 刷新注释 overlay |
+
+* 检索命令
+
+| 命令 | 说明 |
+|------+------|
+| =chai-index-rebuild= | 从知识库更新检索索引 |
+| =chai-index-update-file= | 重新索引当前条目 |
+| =chai-index-status= | 查看索引规模与更新时间 |
+| =chai-index-reset= | 删除索引 |
+| =chai-index-stop= | 停止正在运行的重建 |
+| =chai-search= | 检索所有条目 |
+| =chai-search-highlights= | 只检索标注过的段落 |
+| =chai-search-semantic= | 带语义召回的检索 |
+| =chai-ask= | 带引用地回答问题 |
+| =chai-ask-again= | 重问上一个问题 |
+| =chai-superchat-mode= | 把 Chai 接进 superchat |
+| =chai-superchat-cowork= | 让当前对话开始检索知识库 |
+| =chai-vector-build= | 为语义召回嵌入知识库 |
+| =chai-vector-status= | 查看嵌入进度 |
+| =chai-vector-stop= | 停止嵌入 |
+
+* 与其他工具集成
+
+Chai 设计为与现有笔记系统协同工作：
+
+- *Org-roam* —— 将导出的高亮粘贴到 Org-roam 笔记
+- *Denote* —— Chai 使用与 Denote 兼容的时间戳 ID
+- *Citar/Org-cite* —— 在书籍文件中添加 =#+BIBLIOGRAPHY= 引用
